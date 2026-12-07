@@ -253,7 +253,7 @@
     }
 
     /* Keep floating close button neatly below iPad status bar when controls are hidden */
-    html.is-ipad #floatingOverlayCard.text-only-mode #overlayStageCloseBtn {
+    html.is-ipad #floatingOverlayCard.text-only-mode.overlay-fullscreen #overlayStageCloseBtn {
       top: calc(max(env(safe-area-inset-top, 0px), 28px) + 10px) !important;
       right: calc(env(safe-area-inset-right, 0px) + 14px) !important;
     }
@@ -291,7 +291,7 @@
 
           <!-- Active Translation Language Pill -->
           <span id="headerPairPill" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-teams-primaryLight text-teams-primary border border-teams-primary/20">
-            英文 ➔ 廣東話 + 中文
+            譯文：英文
           </span>
 
           <!-- Live Status Pill -->
@@ -586,7 +586,7 @@
               class="w-full px-3 py-2 rounded-lg text-[13px] font-medium bg-[#F5F5F5] border border-teams-border text-teams-text focus:bg-white focus:border-teams-primary focus:outline-none"
             >
               <option value="auto">自動偵測 Auto</option>
-              <option value="zh-HK">廣東話 Cantonese (zh-HK)</option>
+              <option value="zh-HK" selected>廣東話 Cantonese (zh-HK)</option>
               <option value="zh-CN">中文 Chinese (zh-CN)</option>
               <option value="en-US">英文 English (en-US)</option>
               <option value="ja-JP">日文 Japanese (ja-JP)</option>
@@ -610,7 +610,7 @@
               <option value="BOTH">雙語即時輸出（自動搭配兩種語言）</option>
               <option value="yue">廣東話 Cantonese</option>
               <option value="zh">中文 Chinese</option>
-              <option value="en">英文 English</option>
+              <option value="en" selected>英文 English</option>
               <option value="ja">日文 Japanese</option>
               <option value="ko">韓文 Korean</option>
               <option value="fr">法文 French</option>
@@ -655,6 +655,22 @@
             </button>
           </div>
 
+          <!-- Pause / Sentence Completion Mode (Default: 2s, supports Manual Stop) -->
+          <div class="space-y-1.5">
+            <label for="popoverPauseModeSelect" class="block text-xs font-semibold text-teams-muted">
+              停頓翻譯時機 <span class="font-normal">(防分段翻譯)</span>
+            </label>
+            <select
+              id="popoverPauseModeSelect"
+              class="w-full px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#F5F5F5] border border-teams-border text-teams-text focus:bg-white focus:border-teams-primary focus:outline-none"
+            >
+              <option value="2000" selected>標準完整句（停頓 2 秒後翻譯 · 預設）</option>
+              <option value="3000">較長停頓（停頓 3 秒後翻譯）</option>
+              <option value="4000">長句防分段（停頓 4 秒後翻譯）</option>
+              <option value="0">手動模式（聆聽完按「停止說話」才整段翻譯）</option>
+            </select>
+          </div>
+
           <div class="border-t border-teams-subtle"></div>
 
           <!-- Optional Gemini API Key for AI Meeting Summary & Enhanced Translation -->
@@ -689,7 +705,7 @@
               class="w-full px-3 py-2 rounded-lg text-[13px] font-semibold bg-white border border-teams-border text-teams-text hover:border-teams-primary/60 focus:border-teams-primary focus:ring-2 focus:ring-teams-primary/20 focus:outline-none transition"
             >
               <option value="auto">自動偵測 Auto</option>
-              <option value="zh-HK">廣東話 Cantonese (zh-HK)</option>
+              <option value="zh-HK" selected>廣東話 Cantonese (zh-HK)</option>
               <option value="zh-CN">中文 Chinese (zh-CN)</option>
               <option value="en-US">英文 English (en-US)</option>
               <option value="ja-JP">日文 Japanese (ja-JP)</option>
@@ -723,7 +739,7 @@
               <option value="BOTH">雙語即時輸出（自動搭配兩種語言）</option>
               <option value="yue">廣東話 Cantonese</option>
               <option value="zh">中文 Chinese</option>
-              <option value="en">英文 English</option>
+              <option value="en" selected>英文 English</option>
               <option value="ja">日文 Japanese</option>
               <option value="ko">韓文 Korean</option>
               <option value="fr">法文 French</option>
@@ -753,9 +769,12 @@
       </section>
 
       <!-- Subtle Microphone Permission / Fallback Banner -->
-      <div id="micFallbackBanner" class="hidden px-4 sm:px-6 py-2.5 bg-[#FFF8EB] border-b border-[#F3D69A] flex items-center justify-between gap-3 text-xs text-[#6E4B00] shrink-0">
-        <span id="micFallbackText">未偵測到麥克風權限，你可以直接使用下方輸入框輸入文字按 Enter 即時翻譯。</span>
-        <button id="dismissFallbackBtn" type="button" class="text-[#6E4B00] hover:underline font-semibold shrink-0">知道了</button>
+      <div id="micFallbackBanner" class="hidden px-4 sm:px-6 py-2.5 bg-[#FFF8EB] border-b border-[#F3D69A] flex items-center justify-between gap-3 text-xs text-[#6E4B00] shrink-0 flex-wrap">
+        <span id="micFallbackText" class="flex-1 min-w-[200px]">未偵測到麥克風權限，你可以直接使用下方輸入框輸入文字按 Enter 即時翻譯。</span>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="copyLocalServerCmdBtn" type="button" class="hidden px-2.5 py-1 rounded-md bg-[#6E4B00] text-white font-semibold hover:opacity-90 transition">複製 localhost 指令</button>
+          <button id="dismissFallbackBtn" type="button" class="text-[#6E4B00] hover:underline font-semibold shrink-0">知道了</button>
+        </div>
       </div>
 
       <!-- =================================================================== -->
@@ -776,12 +795,21 @@
 
         <!-- Subtle Listening Indicator (No spoken text, no word-by-word translation) -->
         <div id="interimSpeechBubble" class="hidden rounded-xl bg-teams-primaryLight/75 border border-teams-primary/30 px-4 py-3">
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-teams-primary text-white">
-              <span class="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
-              聆聽中
-            </span>
-            <span class="text-xs font-medium text-teams-primary">說話停頓後，將直接顯示完整翻譯字句...</span>
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-teams-primary text-white">
+                <span class="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
+                聆聽中
+              </span>
+              <span id="listeningHintText" class="text-xs font-medium text-teams-primary">正在聆聽完整句子，停頓約 2 秒或按「立即翻譯」後一次過翻譯...</span>
+            </div>
+            <button
+              id="flushSpeechNowBtn"
+              type="button"
+              class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-white bg-teams-primary hover:bg-teams-primaryHover shadow-2xs transition shrink-0"
+            >
+              立即翻譯
+            </button>
           </div>
         </div>
       </main>
@@ -791,25 +819,37 @@
       <!-- =================================================================== -->
       <footer class="bg-teams-surface border-t border-teams-border px-4 sm:px-6 py-3.5 shrink-0">
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-          <!-- Large Teams Purple Microphone Button -->
-          <button
-            id="teamsMicBtn"
-            type="button"
-            class="inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl text-sm font-semibold text-white bg-teams-primary hover:bg-teams-primaryHover active:scale-[0.99] shadow-sm transition shrink-0"
-          >
-            <!-- Mic Icon -->
-            <svg id="dockMicIcon" class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
-            </svg>
-            <!-- Live Animated Sound Bars -->
-            <span id="dockWaveBars" class="hidden items-center gap-0.5 h-4 text-white" aria-hidden="true">
-              <span class="wave-bar"></span>
-              <span class="wave-bar"></span>
-              <span class="wave-bar"></span>
-              <span class="wave-bar"></span>
-            </span>
-            <span id="dockMicLabel">開始說話</span>
-          </button>
+          <!-- Large Teams Purple Microphone Button + Immediate Flush Button when recording -->
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              id="teamsMicBtn"
+              type="button"
+              class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl text-sm font-semibold text-white bg-teams-primary hover:bg-teams-primaryHover active:scale-[0.99] shadow-sm transition shrink-0"
+            >
+              <!-- Mic Icon -->
+              <svg id="dockMicIcon" class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+              </svg>
+              <!-- Live Animated Sound Bars -->
+              <span id="dockWaveBars" class="hidden items-center gap-0.5 h-4 text-white" aria-hidden="true">
+                <span class="wave-bar"></span>
+                <span class="wave-bar"></span>
+                <span class="wave-bar"></span>
+                <span class="wave-bar"></span>
+              </span>
+              <span id="dockMicLabel">開始說話</span>
+            </button>
+
+            <!-- Quick Translate Now Button (Visible while listening) -->
+            <button
+              id="dockFlushNowBtn"
+              type="button"
+              title="無需等待停頓，立即送出目前已聆聽的完整句子翻譯"
+              class="hidden items-center justify-center gap-1 px-3.5 py-3 rounded-xl text-xs font-semibold text-teams-primary bg-teams-primaryLight hover:bg-teams-primary hover:text-white border border-teams-primary/30 active:scale-95 transition shrink-0"
+            >
+              <span>⚡ 立即翻譯</span>
+            </button>
+          </div>
 
           <!-- Compact Text Input Box + Quick Sample Button + Send Button -->
           <div class="flex-1 flex items-center gap-2">
@@ -993,13 +1033,13 @@
     aria-label="懸浮即時翻譯視窗"
     class="hidden fixed bottom-20 right-3 sm:right-6 z-50 w-[380px] sm:w-[460px] h-[250px] rounded-2xl border border-[#3B3B45] bg-[#19231E] text-white flex-col select-none transition-colors"
   >
-    <!-- Top-Right Persistent Close Button for Text-only / Fullscreen Mode -->
+    <!-- Top-Right Persistent Close Button for Text-only / Fullscreen Mode (anchored inside card) -->
     <button
       id="overlayStageCloseBtn"
       type="button"
       title="關閉懸浮 / 全螢幕視窗"
       aria-label="關閉懸浮 / 全螢幕視窗"
-      class="hidden fixed top-3 right-3 z-20 w-8 h-8 rounded-lg border border-[#D4AF37]/65 bg-black/30 hover:bg-black/60 text-white/85 hover:text-white flex items-center justify-center text-sm transition"
+      class="hidden absolute top-2.5 right-2.5 z-20 w-8 h-8 rounded-lg border border-[#D4AF37]/65 bg-black/30 hover:bg-black/60 text-white/85 hover:text-white flex items-center justify-center text-sm transition"
     >✕</button>
 
     <!-- Draggable Overlay Top Bar (Auto-hides in Text-only mode on desktop; always crisp on iPad with tap-to-hide) -->
@@ -1010,7 +1050,7 @@
       <div class="flex items-center gap-1.5 min-w-0">
         <span class="text-white/50 text-xs" aria-hidden="true">⋮⋮</span>
         <span id="overlayPairBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-teams-primary text-white truncate">
-          廣東話 + 中文
+          英文
         </span>
       </div>
 
@@ -1019,6 +1059,10 @@
         <button id="overlayMicBtn" type="button" title="開始 / 停止說話" class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-teams-primary hover:bg-teams-primaryHover text-white transition">
           <span id="overlayMicDot" class="w-1.5 h-1.5 rounded-full bg-white"></span>
           <span id="overlayMicLabel">開始說話</span>
+        </button>
+
+        <button id="overlayFlushNowBtn" type="button" title="立即送出目前已聆聽的句子翻譯" class="hidden px-2 py-1 rounded-md text-[11px] font-semibold bg-amber-500/90 hover:bg-amber-500 text-white transition">
+          立即翻譯
         </button>
 
         <!-- Sentence Limit Controls (3 to 6 sentences) in Text-only mode -->
@@ -1053,13 +1097,15 @@
       const defaultApiKey = "";
       const GEMINI_MODEL = "gemini-2.5-flash";
       const STORAGE_API_KEY = "teams_translate_gemini_key";
+      const STORAGE_PAUSE_MODE = "teams_translate_pause_mode";
 
-      // Detect iPad (including iPadOS 13+ desktop-class Safari UA) without affecting Desktop
+      // Detect iPad (including iPadOS 13+ Safari, Home Screen PWA, and WKWebView) without affecting Desktop
       function detectIsIPad() {
         const ua = navigator.userAgent || "";
         const isLegacyIPad = /iPad/i.test(ua);
-        const isModernIPad = /Macintosh/i.test(ua) && navigator.maxTouchPoints > 1;
-        return isLegacyIPad || isModernIPad;
+        const isModernIPad = /Macintosh|Mac OS X/i.test(ua) && (navigator.maxTouchPoints > 1 || "ontouchend" in document);
+        const isIPadWebView = !/Windows|Android|Linux/i.test(ua) && (navigator.maxTouchPoints > 1 || "ontouchend" in document) && Math.min(window.screen.width, window.screen.height) >= 600;
+        return isLegacyIPad || isModernIPad || isIPadWebView;
       }
 
       const IS_IPAD = detectIsIPad();
@@ -1068,59 +1114,70 @@
       }
 
       const SPOKEN_LANGUAGES = {
-        "auto": { shortName: "Auto", engineLabel: "自動偵測 (Auto)", fullName: "Auto-detected language (Cantonese, Mandarin Chinese, English, Japanese, Korean, French, German, or Spanish)", canonicalTarget: "auto", otherTargets: ["yue", "en"], gtxSl: "auto", samples: ["Good morning everyone, let's start today's international sync meeting.", "唔該幫手睇下聽日下晝個會議議程有冇需要再改。", "本日の会議の資料を共有いたしますので、ご確認ください。"] },
-        "zh-HK": { shortName: "廣東話", engineLabel: "廣東話 (zh-HK)", fullName: "Hong Kong Cantonese (zh-HK)", canonicalTarget: "yue", otherTargets: ["en", "zh"], gtxSl: "zh-TW", samples: ["唔該幫手睇下聽日下晝個會議議程有冇需要再改。"] },
-        "zh-CN": { shortName: "中文", engineLabel: "中文 (zh-CN)", fullName: "Mandarin Chinese (zh-CN)", canonicalTarget: "zh", otherTargets: ["yue", "en"], gtxSl: "zh-CN", samples: ["大家好，请帮忙确认一下明天下午会议的最终方案和报价。"] },
-        "en-US": { shortName: "英文", engineLabel: "English (en-US)", fullName: "English (en-US)", canonicalTarget: "en", otherTargets: ["yue", "zh"], gtxSl: "en", samples: ["Good morning everyone, could you please share the updated schedule for tomorrow's meeting?"] },
-        "ja-JP": { shortName: "日文", engineLabel: "日本語 (ja-JP)", fullName: "Japanese (ja-JP)", canonicalTarget: "ja", otherTargets: ["yue", "en"], gtxSl: "ja", samples: ["おはようございます。明日の午後に行われる会議のスケジュールを確認させてください。"] },
-        "ko-KR": { shortName: "韓文", engineLabel: "한국어 (ko-KR)", fullName: "Korean (ko-KR)", canonicalTarget: "ko", otherTargets: ["yue", "en"], gtxSl: "ko", samples: ["안녕하세요, 내일 오후 회의 일정과 최종 제안서를 확인해 주시기 바랍니다."] },
-        "fr-FR": { shortName: "法文", engineLabel: "Français (fr-FR)", fullName: "French (fr-FR)", canonicalTarget: "fr", otherTargets: ["yue", "en"], gtxSl: "fr", samples: ["Bonjour à tous, pourriez-vous confirmer l'ordre du jour de la réunion de demain après-midi ?"] },
-        "de-DE": { shortName: "德文", engineLabel: "Deutsch (de-DE)", fullName: "German (de-DE)", canonicalTarget: "de", otherTargets: ["yue", "en"], gtxSl: "de", samples: ["Guten Morgen zusammen, könnten Sie bitte den Zeitplan für das morgige Meeting bestätigen?"] },
-        "es-ES": { shortName: "西班牙文", engineLabel: "Español (es-ES)", fullName: "Spanish (es-ES)", canonicalTarget: "es", otherTargets: ["yue", "en"], gtxSl: "es", samples: ["Buenos días a todos, ¿podrían confirmar la agenda para la reunión de mañana por la tarde?"] }
+        "auto": { shortName: "Auto", engineLabel: "自動偵測 (Auto)", fullName: "Auto-detected language (Cantonese, Mandarin Chinese, English, Japanese, Korean, French, German, or Spanish)", canonicalTarget: "auto", otherTargets: ["yue", "en"], gtxSl: "auto", mmSl: "en", samples: ["唔該幫手睇下聽日下晝個會議議程有冇需要再改。", "Good morning everyone, let's start today's international sync meeting.", "本日の会議の資料を共有いたしますので、ご確認ください。"] },
+        "zh-HK": { shortName: "廣東話", engineLabel: "廣東話 (zh-HK)", fullName: "Hong Kong Cantonese (zh-HK)", canonicalTarget: "yue", otherTargets: ["en", "zh"], gtxSl: "zh-TW", mmSl: "zh-TW", samples: ["唔該幫手睇下聽日下晝個會議議程有冇需要再改。"] },
+        "zh-CN": { shortName: "中文", engineLabel: "中文 (zh-CN)", fullName: "Mandarin Chinese (zh-CN)", canonicalTarget: "zh", otherTargets: ["yue", "en"], gtxSl: "zh-CN", mmSl: "zh-CN", samples: ["大家好，请帮忙确认一下明天下午会议的最终方案和报价。"] },
+        "en-US": { shortName: "英文", engineLabel: "English (en-US)", fullName: "English (en-US)", canonicalTarget: "en", otherTargets: ["yue", "zh"], gtxSl: "en", mmSl: "en", samples: ["Good morning everyone, could you please share the updated schedule for tomorrow's meeting?"] },
+        "ja-JP": { shortName: "日文", engineLabel: "日本語 (ja-JP)", fullName: "Japanese (ja-JP)", canonicalTarget: "ja", otherTargets: ["yue", "en"], gtxSl: "ja", mmSl: "ja", samples: ["おはようございます。明日の午後に行われる会議のスケジュールを確認させてください。"] },
+        "ko-KR": { shortName: "韓文", engineLabel: "한국어 (ko-KR)", fullName: "Korean (ko-KR)", canonicalTarget: "ko", otherTargets: ["yue", "en"], gtxSl: "ko", mmSl: "ko", samples: ["안녕하세요, 내일 오후 회의 일정과 최종 제안서를 확인해 주시기 바랍니다."] },
+        "fr-FR": { shortName: "法文", engineLabel: "Français (fr-FR)", fullName: "French (fr-FR)", canonicalTarget: "fr", otherTargets: ["yue", "en"], gtxSl: "fr", mmSl: "fr", samples: ["Bonjour à tous, pourriez-vous confirmer l'ordre du jour de la réunion de demain après-midi ?"] },
+        "de-DE": { shortName: "德文", engineLabel: "Deutsch (de-DE)", fullName: "German (de-DE)", canonicalTarget: "de", otherTargets: ["yue", "en"], gtxSl: "de", mmSl: "de", samples: ["Guten Morgen zusammen, könnten Sie bitte den Zeitplan für das morgige Meeting bestätigen?"] },
+        "es-ES": { shortName: "西班牙文", engineLabel: "Español (es-ES)", fullName: "Spanish (es-ES)", canonicalTarget: "es", otherTargets: ["yue", "en"], gtxSl: "es", mmSl: "es", samples: ["Buenos días a todos, ¿podrían confirmar la agenda para la reunión de mañana por la tarde?"] }
       };
 
       const TARGET_LANGUAGES = {
-        "yue": { shortName: "廣東話", badgeName: "廣東話", ttsLang: "zh-HK", gtxCode: "zh-TW", spokenCode: "zh-HK" },
-        "zh": { shortName: "中文", badgeName: "中文", ttsLang: "zh-CN", gtxCode: "zh-CN", spokenCode: "zh-CN" },
-        "en": { shortName: "英文", badgeName: "English", ttsLang: "en-US", gtxCode: "en", spokenCode: "en-US" },
-        "ja": { shortName: "日文", badgeName: "日本語", ttsLang: "ja-JP", gtxCode: "ja", spokenCode: "ja-JP" },
-        "ko": { shortName: "韓文", badgeName: "한국어", ttsLang: "ko-KR", gtxCode: "ko", spokenCode: "ko-KR" },
-        "fr": { shortName: "法文", badgeName: "Français", ttsLang: "fr-FR", gtxCode: "fr", spokenCode: "fr-FR" },
-        "de": { shortName: "德文", badgeName: "Deutsch", ttsLang: "de-DE", gtxCode: "de", spokenCode: "de-DE" },
-        "es": { shortName: "西班牙文", badgeName: "Español", ttsLang: "es-ES", gtxCode: "es", spokenCode: "es-ES" }
+        "yue": { shortName: "廣東話", badgeName: "廣東話", ttsLang: "zh-HK", gtxCode: "zh-TW", mmCode: "zh-TW", spokenCode: "zh-HK" },
+        "zh": { shortName: "中文", badgeName: "中文", ttsLang: "zh-CN", gtxCode: "zh-CN", mmCode: "zh-CN", spokenCode: "zh-CN" },
+        "en": { shortName: "英文", badgeName: "English", ttsLang: "en-US", gtxCode: "en", mmCode: "en", spokenCode: "en-US" },
+        "ja": { shortName: "日文", badgeName: "日本語", ttsLang: "ja-JP", gtxCode: "ja", mmCode: "ja", spokenCode: "ja-JP" },
+        "ko": { shortName: "韓文", badgeName: "한국어", ttsLang: "ko-KR", gtxCode: "ko", mmCode: "ko", spokenCode: "ko-KR" },
+        "fr": { shortName: "法文", badgeName: "Français", ttsLang: "fr-FR", gtxCode: "fr", mmCode: "fr", spokenCode: "fr-FR" },
+        "de": { shortName: "德文", badgeName: "Deutsch", ttsLang: "de-DE", gtxCode: "de", mmCode: "de", spokenCode: "de-DE" },
+        "es": { shortName: "西班牙文", badgeName: "Español", ttsLang: "es-ES", gtxCode: "es", mmCode: "es", spokenCode: "es-ES" }
       };
 
       const TEXT_ONLY_MIN_SENTENCES = 3;
       const TEXT_ONLY_MAX_SENTENCES = 6;
-      const PAUSE_COMMIT_MS = 1100; // Wait for speaker pause before translating the full sentence
+      const IS_FILE_PROTOCOL = window.location.protocol === "file:";
 
       const state = {
-        spokenLang: "en-US",
-        targetLang: "BOTH",
+        spokenLang: "zh-HK",          // Default: 廣東話 Cantonese
+        targetLang: "en",             // Default: 英文 English
         cantoneseColloquial: true,
         autoSpeak: false,
+        pauseModeMs: 2000,            // Default: 2000ms (2s pause); 0 = manual stop only
         userApiKey: "",
         isRecording: false,
         speechSupported: false,
         recognition: null,
+        recognitionLang: null,
         recognitionSessionId: 0,
-        restartBackoffMs: 150,
-        interimBuffer: "",
+        sessionStarted: false,
+        sessionStartTime: 0,
+        lastRecognitionError: "",
+        consecutiveFastEnds: 0,
+        restartBackoffMs: 200,
+        pendingFinalBuffer: "",       // Collects finalized fragments into a full sentence
+        interimBuffer: "",            // Collects active spoken words before pause
+        activeCommittedSet: null,     // Tracks already-flushed segment indices in current recognition session
+        activeInterimIndices: [],     // Tracks segment indices currently inside interimBuffer
         silenceCommitTimer: null,
         restartTimer: null,
         lastCommittedText: "",
         lastCommittedAt: 0,
+        translationQueue: [],
+        isProcessingQueue: false,
         sampleCursor: 0,
         clearPending: false,
         clearTimer: null,
-        popupMode: "none",           // "none" | "pip" | "window" | "overlay"
-        popupVariant: "standard",    // "standard" | "text-only"
+        popupMode: "none",            // "none" | "pip" | "window" | "overlay"
+        popupVariant: "standard",     // "standard" | "text-only"
         popupWindowRef: null,
         popupDarkTheme: true,
         popupFontSize: 18,
-        textOnlyTheme: "dark",       // "dark" (#19231E) | "black" (#000000) | "light" (#FFFFFF)
+        textOnlyTheme: "dark",        // "dark" (#19231E) | "black" (#000000) | "light" (#FFFFFF)
         textOnlyFontSize: 28,
-        textOnlyMaxSentences: 3,     // Clamped between 3 and 6
+        textOnlyMaxSentences: 3,      // Clamped between 3 and 6
         textOnlyFullscreen: false,
         ipadControlsHidden: false,
         entries: [],
@@ -1163,6 +1220,7 @@
         settingsPopover: document.getElementById("settingsPopover"),
         popoverSpokenSelect: document.getElementById("popoverSpokenSelect"),
         popoverTargetSelect: document.getElementById("popoverTargetSelect"),
+        popoverPauseModeSelect: document.getElementById("popoverPauseModeSelect"),
         popoverApiKeyInput: document.getElementById("popoverApiKeyInput"),
         toggleCantoneseColloquialBtn: document.getElementById("toggleCantoneseColloquialBtn"),
         toggleCantoneseColloquialKnob: document.getElementById("toggleCantoneseColloquialKnob"),
@@ -1176,12 +1234,16 @@
         pairPills: document.querySelectorAll(".pair-pill"),
         micFallbackBanner: document.getElementById("micFallbackBanner"),
         micFallbackText: document.getElementById("micFallbackText"),
+        copyLocalServerCmdBtn: document.getElementById("copyLocalServerCmdBtn"),
         dismissFallbackBtn: document.getElementById("dismissFallbackBtn"),
         transcriptFeedContainer: document.getElementById("transcriptFeedContainer"),
         transcriptFeedList: document.getElementById("transcriptFeedList"),
         translatingIndicator: document.getElementById("translatingIndicator"),
         interimSpeechBubble: document.getElementById("interimSpeechBubble"),
+        listeningHintText: document.getElementById("listeningHintText"),
+        flushSpeechNowBtn: document.getElementById("flushSpeechNowBtn"),
         teamsMicBtn: document.getElementById("teamsMicBtn"),
+        dockFlushNowBtn: document.getElementById("dockFlushNowBtn"),
         dockMicIcon: document.getElementById("dockMicIcon"),
         dockWaveBars: document.getElementById("dockWaveBars"),
         dockMicLabel: document.getElementById("dockMicLabel"),
@@ -1209,6 +1271,7 @@
         overlayDragHandle: document.getElementById("overlayDragHandle"),
         overlayPairBadge: document.getElementById("overlayPairBadge"),
         overlayMicBtn: document.getElementById("overlayMicBtn"),
+        overlayFlushNowBtn: document.getElementById("overlayFlushNowBtn"),
         overlayMicDot: document.getElementById("overlayMicDot"),
         overlayMicLabel: document.getElementById("overlayMicLabel"),
         overlaySentLimitGroup: document.getElementById("overlaySentLimitGroup"),
@@ -1226,24 +1289,24 @@
         overlaySentencesList: document.getElementById("overlaySentencesList")
       };
 
-      // Sync iPad Safari status bar & top chrome color so there is NEVER a white blur glare over dark fullscreen
-      function syncIPadSystemChromeColor() {
-        if (!IS_IPAD) return;
-        let bgColor = "#F5F5F5";
-        if (state.popupMode === "overlay" && state.popupVariant === "text-only" && state.textOnlyFullscreen) {
-          if (state.textOnlyTheme === "light") bgColor = "#FFFFFF";
-          else if (state.textOnlyTheme === "black") bgColor = "#000000";
-          else bgColor = "#19231E";
-        }
-        if (els.themeColorMeta) {
-          els.themeColorMeta.setAttribute("content", bgColor);
-        }
-        document.documentElement.style.backgroundColor = bgColor;
-        document.body.style.backgroundColor = bgColor;
-      }
-
       function getEffectiveApiKey() {
         return (state.userApiKey || defaultApiKey || "").trim();
+      }
+
+      // Sync iPadOS Safari top bar & page background color so no white fuzzy gradient appears over dark fullscreen
+      function syncIPadSystemChromeColor() {
+        if (!IS_IPAD) return;
+        let chromeColor = "#F5F5F5";
+        if (state.popupMode === "overlay" && state.popupVariant === "text-only" && state.textOnlyFullscreen) {
+          if (state.textOnlyTheme === "black") chromeColor = "#000000";
+          else if (state.textOnlyTheme === "light") chromeColor = "#FFFFFF";
+          else chromeColor = "#19231E";
+        }
+        if (els.themeColorMeta) {
+          els.themeColorMeta.setAttribute("content", chromeColor);
+        }
+        document.documentElement.style.backgroundColor = chromeColor;
+        document.body.style.backgroundColor = chromeColor;
       }
 
       function showToast(message) {
@@ -1255,11 +1318,11 @@
         setTimeout(() => {
           toast.classList.add("opacity-0", "-translate-y-1");
           setTimeout(() => toast.remove(), 220);
-        }, 2600);
+        }, 2800);
       }
 
       function getActiveTargetCodes(spokenCode, targetMode) {
-        const spokenCfg = SPOKEN_LANGUAGES[spokenCode] || SPOKEN_LANGUAGES["en-US"];
+        const spokenCfg = SPOKEN_LANGUAGES[spokenCode] || SPOKEN_LANGUAGES["zh-HK"];
         if (targetMode === "BOTH") return [...spokenCfg.otherTargets];
         if (TARGET_LANGUAGES[targetMode] && targetMode !== spokenCfg.canonicalTarget) return [targetMode];
         return [...spokenCfg.otherTargets];
@@ -1288,12 +1351,25 @@
         });
       }
 
+      function updateListeningHintText() {
+        if (!els.listeningHintText) return;
+        if (state.pauseModeMs === 0) {
+          els.listeningHintText.textContent = "手動模式：正在收集整段說話，按「停止說話」或「立即翻譯」後一次過翻譯...";
+        } else {
+          const sec = (state.pauseModeMs / 1000).toFixed(1).replace(/\.0$/, "");
+          els.listeningHintText.textContent = `正在聆聽完整句子，停頓約 ${sec} 秒或按「立即翻譯」後一次過翻譯...`;
+        }
+      }
+
       function syncLanguageUI() {
         els.headerPairPill.textContent = `譯文：${getTargetOnlyLabel(state.spokenLang, state.targetLang)}`;
         els.barSpokenSelect.value = state.spokenLang;
         els.popoverSpokenSelect.value = state.spokenLang;
         els.barTargetSelect.value = state.targetLang;
         els.popoverTargetSelect.value = state.targetLang;
+        els.popoverPauseModeSelect.value = String(state.pauseModeMs);
+        updateListeningHintText();
+
         const currentKey = `${state.spokenLang}:${state.targetLang}`;
         els.pairPills.forEach((pill) => {
           const isActive = pill.dataset.pair === currentKey;
@@ -1314,12 +1390,12 @@
         const spokenChanged = state.spokenLang !== newSpoken;
         state.spokenLang = newSpoken;
         state.targetLang = resolvedTarget;
-        clearInterimState();
+        clearSpeechBuffers();
         syncLanguageUI();
         if (spokenChanged && state.isRecording) {
           teardownRecognition();
           clearTimeout(state.restartTimer);
-          state.restartTimer = setTimeout(() => { if (state.isRecording) createAndStartRecognition(true); }, 150);
+          state.restartTimer = setTimeout(() => { if (state.isRecording) createAndStartRecognition(true); }, 180);
           showToast(`已切換語音辨識：${SPOKEN_LANGUAGES[newSpoken].engineLabel}`);
         }
       }
@@ -1332,7 +1408,7 @@
           setLanguagePair(nextSpoken, "BOTH");
         } else {
           const nextSpoken = TARGET_LANGUAGES[state.targetLang]?.spokenCode || "zh-HK";
-          const nextTarget = spokenCfg.canonicalTarget;
+          const nextTarget = spokenCfg.canonicalTarget === "auto" ? "yue" : spokenCfg.canonicalTarget;
           setLanguagePair(nextSpoken, nextTarget);
         }
         showToast(`已切換方向：${getPairLabel(state.spokenLang, state.targetLang)}`);
@@ -1409,7 +1485,7 @@
 
       function renderTranscriptFeed() {
         if (state.entries.length === 0) {
-          els.transcriptFeedList.innerHTML = `<div class="py-14 sm:py-20 px-4 text-center space-y-3"><div class="w-12 h-12 mx-auto rounded-full bg-teams-primaryLight text-teams-primary flex items-center justify-center"><svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" /></svg></div><p class="text-[15px] font-semibold text-teams-text">按「開始說話」講完停頓後，將直接顯示完整翻譯字句</p><p class="text-xs text-teams-muted">不逐字翻譯、不顯示原文，持續保持監聽直到手動按「停止說話」</p></div>`;
+          els.transcriptFeedList.innerHTML = `<div class="py-14 sm:py-20 px-4 text-center space-y-3"><div class="w-12 h-12 mx-auto rounded-full bg-teams-primaryLight text-teams-primary flex items-center justify-center"><svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" /></svg></div><p class="text-[15px] font-semibold text-teams-text">按「開始說話」講完完整句子停頓 2 秒後，將一次過顯示翻譯</p><p class="text-xs text-teams-muted">不逐字翻譯、不顯示原文，支援「立即翻譯」或於右上角 ⚙ 調整為手動停止才翻譯</p></div>`;
           syncPopupView();
           return;
         }
@@ -1427,6 +1503,9 @@
         syncPopupView();
       }
 
+      // =====================================================================
+      // MULTI-NODE RESILIENT TRANSLATION ENGINE (iPad & Desktop Compatible)
+      // =====================================================================
       function convertStandardTraditionalToHKCantonese(text) {
         if (!text) return "";
         const replacements = [[/我們/g, "我哋"], [/你們/g, "你哋"], [/他們/g, "佢哋"], [/她們/g, "佢哋"], [/它們/g, "佢哋"], [/大家早上好/g, "各位早晨"], [/早上好/g, "早晨"], [/什麼時候/g, "幾時"], [/什麼/g, "乜嘢"], [/為什麼/g, "點解"], [/怎麼樣/g, "點樣"], [/怎麼/g, "點"], [/在哪裡/g, "喺邊度"], [/哪裡/g, "邊度"], [/在這裡/g, "喺呢度"], [/這裡/g, "呢度"], [/在那裡/g, "喺嗰度"], [/那裡/g, "嗰度"], [/沒有/g, "冇"], [/不是/g, "唔係"], [/不知道/g, "唔知"], [/不需要/g, "唔使"], [/不用/g, "唔使"], [/可以嗎/g, "得唔得"], [/謝謝/g, "唔該"], [/對不起/g, "唔好意思"], [/現在/g, "依家"], [/明天/g, "聽日"], [/昨天/g, "尋日"], [/今天/g, "今日"], [/下午/g, "下晝"], [/上午/g, "上晝"], [/晚上/g, "夜晚"], [/看一下/g, "睇下"], [/幫忙/g, "幫手"], [/給/g, "俾"], [/東西/g, "嘢"], [/非常/g, "好"], [/很/g, "好"], [/的/g, "嘅"], [/了/g, "咗"], [/嗎/g, "咩"], [/他/g, "佢"], [/她/g, "佢"]];
@@ -1435,25 +1514,108 @@
         return out;
       }
 
+      function inferMyMemorySourceLang(text, spokenCode) {
+        if (spokenCode !== "auto" && SPOKEN_LANGUAGES[spokenCode]?.mmSl) {
+          return SPOKEN_LANGUAGES[spokenCode].mmSl;
+        }
+        if (/[\u3040-\u30ff]/.test(text)) return "ja";
+        if (/[\uac00-\ud7af]/.test(text)) return "ko";
+        if (/[\u4e00-\u9fff]/.test(text)) return "zh-TW";
+        return "en";
+      }
+
+      function postProcessTranslatedText(translated, targetCode) {
+        let out = (translated || "").trim();
+        if (targetCode === "yue" && state.cantoneseColloquial) {
+          out = convertStandardTraditionalToHKCantonese(out);
+        }
+        return out;
+      }
+
       async function translateSingleViaGTX(text, spokenCode, targetCode) {
         const sl = SPOKEN_LANGUAGES[spokenCode]?.gtxSl || "auto";
         const tl = TARGET_LANGUAGES[targetCode]?.gtxCode || (targetCode === "zh-TW" ? "zh-TW" : "en");
         const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(tl)}&dt=t&q=${encodeURIComponent(text)}`;
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 3500);
+        const timer = setTimeout(() => controller.abort(), 6500);
         try {
           const res = await fetch(url, { signal: controller.signal });
           if (!res.ok) throw new Error(`GTX HTTP ${res.status}`);
           const data = await res.json();
-          let translated = Array.isArray(data?.[0]) ? data[0].map((seg) => seg?.[0] || "").join("").trim() : "";
+          const translated = Array.isArray(data?.[0]) ? data[0].map((seg) => seg?.[0] || "").join("").trim() : "";
           if (!translated) throw new Error("Empty GTX translation");
-          if (targetCode === "yue" && state.cantoneseColloquial) translated = convertStandardTraditionalToHKCantonese(translated);
-          return translated;
-        } finally { clearTimeout(timer); }
+          return postProcessTranslatedText(translated, targetCode);
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      async function translateSingleViaClients5(text, spokenCode, targetCode) {
+        const sl = SPOKEN_LANGUAGES[spokenCode]?.gtxSl || "auto";
+        const tl = TARGET_LANGUAGES[targetCode]?.gtxCode || (targetCode === "zh-TW" ? "zh-TW" : "en");
+        const url = `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=${encodeURIComponent(sl)}&tl=${encodeURIComponent(tl)}&q=${encodeURIComponent(text)}`;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 6500);
+        try {
+          const res = await fetch(url, { signal: controller.signal });
+          if (!res.ok) throw new Error(`Clients5 HTTP ${res.status}`);
+          const data = await res.json();
+          let translated = "";
+          if (Array.isArray(data)) {
+            if (typeof data[0] === "string") translated = data[0];
+            else if (Array.isArray(data[0]) && typeof data[0][0] === "string") translated = data[0][0];
+          }
+          if (!translated || !translated.trim()) throw new Error("Empty Clients5 translation");
+          return postProcessTranslatedText(translated, targetCode);
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      async function translateSingleViaMyMemory(text, spokenCode, targetCode) {
+        const sl = inferMyMemorySourceLang(text, spokenCode);
+        const tl = TARGET_LANGUAGES[targetCode]?.mmCode || (targetCode === "zh-TW" ? "zh-TW" : "en");
+        if (sl.toLowerCase() === tl.toLowerCase()) {
+          return postProcessTranslatedText(text, targetCode);
+        }
+        const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${encodeURIComponent(sl + "|" + tl)}`;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 6500);
+        try {
+          const res = await fetch(url, { signal: controller.signal });
+          if (!res.ok) throw new Error(`MyMemory HTTP ${res.status}`);
+          const data = await res.json();
+          const translated = data?.responseData?.translatedText || "";
+          if (!translated.trim() || /MYMEMORY WARNING/i.test(translated)) {
+            throw new Error("Empty or throttled MyMemory translation");
+          }
+          return postProcessTranslatedText(translated, targetCode);
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      async function translateSingleResilient(text, spokenCode, targetCode) {
+        const providers = IS_IPAD
+          ? [translateSingleViaMyMemory, translateSingleViaGTX, translateSingleViaClients5]
+          : [translateSingleViaGTX, translateSingleViaClients5, translateSingleViaMyMemory];
+
+        let lastErr = null;
+        for (const fn of providers) {
+          try {
+            const result = await fn(text, spokenCode, targetCode);
+            if (result && result.trim()) return result.trim();
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+        throw lastErr || new Error("All translation providers failed");
       }
 
       async function translateViaFallbackMap(text, spokenCode, targetCodes) {
-        const entries = await Promise.all(targetCodes.map(async (code) => [code, await translateSingleViaGTX(text, spokenCode, code)]));
+        const entries = await Promise.all(
+          targetCodes.map(async (code) => [code, await translateSingleResilient(text, spokenCode, code)])
+        );
         return Object.fromEntries(entries);
       }
 
@@ -1477,7 +1639,7 @@
         const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(key)}`;
         const payload = { contents: [{ role: "user", parts: [{ text }] }], systemInstruction: { parts: [{ text: systemPrompt }] }, generationConfig: { responseMimeType: "application/json", responseSchema: { type: "OBJECT", properties, required: targetCodes } } };
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 3500);
+        const timeoutId = setTimeout(() => controller.abort(), 5000);
         try {
           const response = await fetch(apiUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), signal: controller.signal });
           if (!response.ok) throw new Error(`Gemini HTTP ${response.status}`);
@@ -1491,56 +1653,138 @@
             output[code] = parsed[code].trim();
           }
           return output;
-        } finally { clearTimeout(timeoutId); }
+        } finally {
+          clearTimeout(timeoutId);
+        }
       }
 
       async function translateSentenceToTargets(text, spokenCode, targetCodes, preferFast = false) {
         if (preferFast || !getEffectiveApiKey()) return translateViaFallbackMap(text, spokenCode, targetCodes);
-        try { return await translateViaGeminiWithTimeout(text, spokenCode, targetCodes); } catch (_) { return await translateViaFallbackMap(text, spokenCode, targetCodes); }
+        try {
+          return await translateViaGeminiWithTimeout(text, spokenCode, targetCodes);
+        } catch (_) {
+          return await translateViaFallbackMap(text, spokenCode, targetCodes);
+        }
       }
 
-      // Translate complete sentence only after pause or finalization
-      async function commitRecognizedSentence(rawText) {
+      // =====================================================================
+      // FULL-SENTENCE BUFFERING & SEQUENTIAL TRANSLATION QUEUE
+      // =====================================================================
+      function joinSpeechParts(baseText, addition) {
+        const a = (baseText || "").trim();
+        const b = (addition || "").trim();
+        if (!a) return b;
+        if (!b) return a;
+        const needsSpace = /[A-Za-z0-9]$/.test(a) && /^[A-Za-z0-9]/.test(b);
+        return needsSpace ? `${a} ${b}` : `${a}${b}`;
+      }
+
+      function isOverLongSentence(text) {
+        const clean = (text || "").trim();
+        if (!clean) return false;
+        if (/[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(clean)) {
+          return clean.length >= 180;
+        }
+        return clean.length >= 450;
+      }
+
+      function enqueueTranslationJob(rawText, spokenCode, targetMode) {
         const cleanText = (rawText || "").trim();
         if (!cleanText) return;
         const now = Date.now();
-        if (cleanText === state.lastCommittedText && now - state.lastCommittedAt < 1500) return;
+        if (cleanText === state.lastCommittedText && now - state.lastCommittedAt < 1800) return;
         state.lastCommittedText = cleanText;
         state.lastCommittedAt = now;
 
-        const spokenCode = state.spokenLang;
-        const targetMode = state.targetLang;
-        const targetCodes = getActiveTargetCodes(spokenCode, targetMode);
+        state.translationQueue.push({
+          text: cleanText,
+          spokenCode: spokenCode || state.spokenLang,
+          targetMode: targetMode || state.targetLang
+        });
+        processTranslationQueue();
+      }
 
-        clearInterimState();
-        els.translatingIndicator.classList.remove("hidden");
-        els.liveStatusDot.className = "w-2 h-2 rounded-full bg-teams-primary animate-ping";
-        els.liveStatusLabel.textContent = "翻譯中...";
-        scrollFeedToBottom();
+      async function processTranslationQueue() {
+        if (state.isProcessingQueue) return;
+        state.isProcessingQueue = true;
 
-        try {
-          const translations = await translateSentenceToTargets(cleanText, spokenCode, targetCodes, false);
-          const newEntry = {
-            id: Date.now() + Math.random(),
-            timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-            spokenLang: spokenCode,
-            targetLang: targetMode,
-            original: cleanText,
-            translations
-          };
-          state.entries.push(newEntry);
-          renderTranscriptFeed();
+        while (state.translationQueue.length > 0) {
+          const job = state.translationQueue.shift();
+          const targetCodes = getActiveTargetCodes(job.spokenCode, job.targetMode);
+
+          els.translatingIndicator.classList.remove("hidden");
+          els.liveStatusDot.className = "w-2 h-2 rounded-full bg-teams-primary animate-ping";
+          els.liveStatusLabel.textContent = "翻譯中...";
           scrollFeedToBottom();
-          if (state.autoSpeak && targetCodes.length > 0) {
-            const firstCode = targetCodes[0];
-            speakText(newEntry.translations[firstCode], TARGET_LANGUAGES[firstCode]?.ttsLang || "en-US");
+
+          try {
+            const translations = await translateSentenceToTargets(job.text, job.spokenCode, targetCodes, false);
+            const newEntry = {
+              id: Date.now() + Math.random(),
+              timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+              spokenLang: job.spokenCode,
+              targetLang: job.targetMode,
+              original: job.text,
+              translations
+            };
+            state.entries.push(newEntry);
+            renderTranscriptFeed();
+            scrollFeedToBottom();
+
+            if (state.autoSpeak && targetCodes.length > 0) {
+              const firstCode = targetCodes[0];
+              speakText(newEntry.translations[firstCode], TARGET_LANGUAGES[firstCode]?.ttsLang || "en-US");
+            }
+          } catch (_) {
+            showToast("翻譯暫時未有回應，請檢查網絡連線後再試");
           }
-        } catch (_) {
-          showToast("翻譯暫時未有回應，請檢查網絡連線後再試");
-        } finally {
-          els.translatingIndicator.classList.add("hidden");
-          updateRecordingVisualState(state.isRecording);
         }
+
+        state.isProcessingQueue = false;
+        els.translatingIndicator.classList.add("hidden");
+        updateRecordingVisualState(state.isRecording);
+      }
+
+      function flushBufferedSentence(forceImmediate = false) {
+        clearTimeout(state.silenceCommitTimer);
+        const combined = joinSpeechParts(state.pendingFinalBuffer, state.interimBuffer).trim();
+
+        // Mark currently flushed interim segments as committed so they don't duplicate when finalizing later
+        if (state.activeCommittedSet && Array.isArray(state.activeInterimIndices)) {
+          state.activeInterimIndices.forEach((idx) => state.activeCommittedSet.add(idx));
+          state.activeInterimIndices = [];
+        }
+
+        state.pendingFinalBuffer = "";
+        state.interimBuffer = "";
+        els.interimSpeechBubble.classList.add("hidden");
+
+        if (combined) {
+          enqueueTranslationJob(combined, state.spokenLang, state.targetLang);
+        } else if (forceImmediate) {
+          showToast("目前未有待翻譯的語音內容");
+        }
+      }
+
+      function scheduleSentenceFlush(sessionId) {
+        clearTimeout(state.silenceCommitTimer);
+        const combined = joinSpeechParts(state.pendingFinalBuffer, state.interimBuffer).trim();
+        if (!combined) return;
+
+        // Manual stop mode (0): do NOT auto-translate on pauses; wait for "停止說話" or "立即翻譯"
+        if (state.pauseModeMs === 0) return;
+
+        // Flush immediately only if the buffered utterance reaches safety length limit
+        if (isOverLongSentence(combined)) {
+          flushBufferedSentence(false);
+          return;
+        }
+
+        // Wait exact configured pause duration (Default: 2000ms = 2 seconds)
+        state.silenceCommitTimer = setTimeout(() => {
+          if (sessionId !== state.recognitionSessionId) return;
+          flushBufferedSentence(false);
+        }, state.pauseModeMs);
       }
 
       // =====================================================================
@@ -1553,7 +1797,6 @@
         if (summaryLang === "en" && entry.translations.en) return entry.translations.en;
         if (summaryLang === "ja" && entry.translations.ja) return entry.translations.ja;
         if (summaryLang === "ko" && entry.translations.ko) return entry.translations.ko;
-
         const firstTrans = Object.values(entry.translations)[0];
         return firstTrans || entry.original;
       }
@@ -1591,9 +1834,7 @@
           const res = await fetch(apiUrl, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ role: "user", parts: [{ text: prompt }] }]
-            }),
+            body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }] }),
             signal: controller.signal
           });
           if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
@@ -1629,7 +1870,7 @@
           if (!hasTargetAlready) {
             try {
               const targetCode = summaryLang === "zh-TW" ? "yue" : summaryLang;
-              textForLang = await translateSingleViaGTX(entry.original, entry.spokenLang, targetCode);
+              textForLang = await translateSingleResilient(entry.original, entry.spokenLang, targetCode);
             } catch (_) {}
           }
 
@@ -1649,7 +1890,6 @@
 
         const substantive = items.filter((i) => !i.isGreetingOnly);
         const corePool = substantive.length > 0 ? substantive : items;
-
         const decisions = corePool.filter((i) => i.isDecision).map((i) => i.text);
         const actions = corePool.filter((i) => i.isAction).map((i) => i.text);
         const discussion = corePool.map((i) => i.text);
@@ -1660,111 +1900,33 @@
         if (summaryLang === "en") {
           const overview = `Meeting recorded on ${dateStr} (${count} utterances). Key topics covered: ${discussion.slice(0, 2).join(" / ")}.`;
           if (summaryStyle === "bullets") {
-            return [
-              `[Key Takeaways]`,
-              ...discussion.map((d) => `• ${d}`),
-              ``,
-              `[Action Items]`,
-              ...(actions.length ? actions.map((a) => `☐ ${a}`) : [`☐ Review transcript and confirm next steps`])
-            ].join("\n");
+            return [`[Key Takeaways]`, ...discussion.map((d) => `• ${d}`), ``, `[Action Items]`, ...(actions.length ? actions.map((a) => `☐ ${a}`) : [`☐ Review transcript and confirm next steps`])].join("\n");
           }
           if (summaryStyle === "client") {
-            return [
-              `[Client / Project Core Requirements]`,
-              ...discussion.map((d) => `• ${d}`),
-              ``,
-              `[Confirmed Schedule & Commercial Points]`,
-              ...(decisions.length ? decisions.map((d) => `• ${d}`) : [`• Pending final confirmation from stakeholders`]),
-              ``,
-              `[Next Steps & Follow-ups]`,
-              ...(actions.length ? actions.map((a) => `☐ ${a}`) : [`☐ Share meeting notes and follow up on schedule`])
-            ].join("\n");
+            return [`[Client / Project Core Requirements]`, ...discussion.map((d) => `• ${d}`), ``, `[Confirmed Schedule & Commercial Points]`, ...(decisions.length ? decisions.map((d) => `• ${d}`) : [`• Pending final confirmation from stakeholders`]), ``, `[Next Steps & Follow-ups]`, ...(actions.length ? actions.map((a) => `☐ ${a}`) : [`☐ Share meeting notes and follow up on schedule`])].join("\n");
           }
-          return [
-            `[Meeting Overview]`,
-            overview,
-            ``,
-            `[Key Discussion Points]`,
-            ...discussion.map((d, idx) => `${idx + 1}. ${d}`),
-            ``,
-            `[Decisions & Confirmations]`,
-            ...(decisions.length ? decisions.map((d) => `• ${d}`) : [`• No explicit final decision detected (edit manually if needed)`]),
-            ``,
-            `[Action Items]`,
-            ...(actions.length ? actions.map((a) => `☐ ${a}`) : [`☐ Follow up on discussed items`])
-          ].join("\n");
+          return [`[Meeting Overview]`, overview, ``, `[Key Discussion Points]`, ...discussion.map((d, idx) => `${idx + 1}. ${d}`), ``, `[Decisions & Confirmations]`, ...(decisions.length ? decisions.map((d) => `• ${d}`) : [`• No explicit final decision detected (edit manually if needed)`]), ``, `[Action Items]`, ...(actions.length ? actions.map((a) => `☐ ${a}`) : [`☐ Follow up on discussed items`])].join("\n");
         }
 
         if (summaryLang === "ja") {
           const overview = `${dateStr} 実施の会議記録（全 ${count} 発言）。主な議題：${discussion.slice(0, 2).join("／")}。`;
-          return [
-            `【会議概要】`,
-            overview,
-            ``,
-            `【主な議論ポイント】`,
-            ...discussion.map((d, idx) => `${idx + 1}. ${d}`),
-            ``,
-            `【決定・確認事項】`,
-            ...(decisions.length ? decisions.map((d) => `・${d}`) : [`・明確な決定事項は未検出（必要に応じて手動で追記してください）`]),
-            ``,
-            `【ネクストアクション】`,
-            ...(actions.length ? actions.map((a) => `☐ ${a}`) : [`☐ 議事内容の確認および関係者への共有`])
-          ].join("\n");
+          return [`【会議概要】`, overview, ``, `【主な議論ポイント】`, ...discussion.map((d, idx) => `${idx + 1}. ${d}`), ``, `【決定・確認事項】`, ...(decisions.length ? decisions.map((d) => `・${d}`) : [`・明確な決定事項は未検出（必要に応じて手動で追記してください）`]), ``, `【ネクストアクション】`, ...(actions.length ? actions.map((a) => `☐ ${a}`) : [`☐ 議事内容の確認および関係者への共有`])].join("\n");
         }
 
         if (summaryLang === "ko") {
           const overview = `${dateStr} 회의 기록 (총 ${count}개 발언). 주요 논의 내용: ${discussion.slice(0, 2).join(" / ")}.`;
-          return [
-            `【회의 요약】`,
-            overview,
-            ``,
-            `【주요 논의 사항】`,
-            ...discussion.map((d, idx) => `${idx + 1}. ${d}`),
-            ``,
-            `【결정 및 확인 사항】`,
-            ...(decisions.length ? decisions.map((d) => `• ${d}`) : [`• 명시적인 결정 사항이 감지되지 않았습니다 (필요시 직접 수정)`]),
-            ``,
-            `【후속 조치 (Action Items)】`,
-            ...(actions.length ? actions.map((a) => `☐ ${a}`) : [`☐ 논의된 일정 및 안건 후속 확인`])
-          ].join("\n");
+          return [`【회의 요약】`, overview, ``, `【주요 논의 사항】`, ...discussion.map((d, idx) => `${idx + 1}. ${d}`), ``, `【결정 및 확인 사항】`, ...(decisions.length ? decisions.map((d) => `• ${d}`) : [`• 명시적인 결정 사항이 감지되지 않았습니다 (필요시 직접 수정)`]), ``, `【후속 조치 (Action Items)】`, ...(actions.length ? actions.map((a) => `☐ ${a}`) : [`☐ 논의된 일정 및 안건 후속 확인`])].join("\n");
         }
 
         if (summaryLang === "zh") {
           const overview = `本次会议记录于 ${dateStr}（共 ${count} 条发言），主要围绕以下内容展开讨论：${discussion.slice(0, 2).join("；")}。`;
           if (summaryStyle === "bullets") {
-            return [
-              `【核心重点速览】`,
-              ...discussion.map((d) => `• ${d}`),
-              ``,
-              `【待办跟进清单】`,
-              ...(actions.length ? actions.map((a) => `☐ ${a}`) : [`☐ 整理并向与会人员发送会议纪要`])
-            ].join("\n");
+            return [`【核心重点速览】`, ...discussion.map((d) => `• ${d}`), ``, `【待办跟进清单】`, ...(actions.length ? actions.map((a) => `☐ ${a}`) : [`☐ 整理并向与会人员发送会议纪要`])].join("\n");
           }
           if (summaryStyle === "client") {
-            return [
-              `【客户／项目核心需求】`,
-              ...discussion.map((d) => `• ${d}`),
-              ``,
-              `【报价、时间表与确认要点】`,
-              ...(decisions.length ? decisions.map((d) => `• ${d}`) : [`• 待各方进一步确认最终方案与报价`]),
-              ``,
-              `【下一步跟进计划】`,
-              ...(actions.length ? actions.map((a) => `☐ ${a}`) : [`☐ 跟进并确认会议日程及方案细节`])
-            ].join("\n");
+            return [`【客户／项目核心需求】`, ...discussion.map((d) => `• ${d}`), ``, `【报价、时间表与确认要点】`, ...(decisions.length ? decisions.map((d) => `• ${d}`) : [`• 待各方进一步确认最终方案与报价`]), ``, `【下一步跟进计划】`, ...(actions.length ? actions.map((a) => `☐ ${a}`) : [`☐ 跟进并确认会议日程及方案细节`])].join("\n");
           }
-          return [
-            `【会议摘要】`,
-            overview,
-            ``,
-            `【讨论重点】`,
-            ...discussion.map((d, idx) => `${idx + 1}. ${d}`),
-            ``,
-            `【决议事项】`,
-            ...(decisions.length ? decisions.map((d) => `• ${d}`) : [`• 暂未检测到明确决议字眼（可直接在此手动补充）`]),
-            ``,
-            `【跟进事项 (Action Items)】`,
-            ...(actions.length ? actions.map((a) => `☐ ${a}`) : [`☐ 跟进上述讨论事项并确认时间表`])
-          ].join("\n");
+          return [`【会议摘要】`, overview, ``, `【讨论重点】`, ...discussion.map((d, idx) => `${idx + 1}. ${d}`), ``, `【决议事项】`, ...(decisions.length ? decisions.map((d) => `• ${d}`) : [`• 暂未检测到明确决议字眼（可直接在此手动补充）`]), ``, `【跟进事项 (Action Items)】`, ...(actions.length ? actions.map((a) => `☐ ${a}`) : [`☐ 跟进上述讨论事项并确认时间表`])].join("\n");
         }
 
         const isCantonese = summaryLang === "yue";
@@ -1773,41 +1935,12 @@
           : `本次會議紀錄於 ${dateStr}（共 ${count} 句對話），主要圍繞以下內容進行討論：${discussion.slice(0, 2).join("；")}。`;
 
         if (summaryStyle === "bullets") {
-          return [
-            `【核心重點速覽】`,
-            ...discussion.map((d) => `• ${d}`),
-            ``,
-            `【待辦跟進清單】`,
-            ...(actions.length ? actions.map((a) => `☐ ${a}`) : [isCantonese ? `☐ 整理並向與會同事發送會議重點` : `☐ 整理並向與會人員發送會議重點`])
-          ].join("\n");
+          return [`【核心重點速覽】`, ...discussion.map((d) => `• ${d}`), ``, `【待辦跟進清單】`, ...(actions.length ? actions.map((a) => `☐ ${a}`) : [isCantonese ? `☐ 整理並向與會同事發送會議重點` : `☐ 整理並向與會人員發送會議重點`])].join("\n");
         }
-
         if (summaryStyle === "client") {
-          return [
-            `【客戶／項目核心需求】`,
-            ...discussion.map((d) => `• ${d}`),
-            ``,
-            `【報價、時間表與確認要點】`,
-            ...(decisions.length ? decisions.map((d) => `• ${d}`) : [isCantonese ? `• 有待各方進一步確認最終方案同報價` : `• 有待各方進一步確認最終方案與報價`]),
-            ``,
-            `【下一步跟進計劃】`,
-            ...(actions.length ? actions.map((a) => `☐ ${a}`) : [isCantonese ? `☐ 跟進並確認會議日程及方案細節` : `☐ 跟進並確認會議日程及方案細節`])
-          ].join("\n");
+          return [`【客戶／項目核心需求】`, ...discussion.map((d) => `• ${d}`), ``, `【報價、時間表與確認要點】`, ...(decisions.length ? decisions.map((d) => `• ${d}`) : [isCantonese ? `• 有待各方進一步確認最終方案同報價` : `• 有待各方進一步確認最終方案與報價`]), ``, `【下一步跟進計劃】`, ...(actions.length ? actions.map((a) => `☐ ${a}`) : [`☐ 跟進並確認會議日程及方案細節`])].join("\n");
         }
-
-        return [
-          `【會議摘要】`,
-          overview,
-          ``,
-          `【討論重點】`,
-          ...discussion.map((d, idx) => `${idx + 1}. ${d}`),
-          ``,
-          `【決議事項】`,
-          ...(decisions.length ? decisions.map((d) => `• ${d}`) : [isCantonese ? `• 暫未偵測到明確決議字眼（可直接喺度手動補充）` : `• 暫未偵測到明確決議字眼（可直接在此手動補充）`]),
-          ``,
-          `【跟進事項 (Action Items)】`,
-          ...(actions.length ? actions.map((a) => `☐ ${a}`) : [isCantonese ? `☐ 跟進以上討論事項並確認時間表` : `☐ 跟進以上討論事項並確認時間表`])
-        ].join("\n");
+        return [`【會議摘要】`, overview, ``, `【討論重點】`, ...discussion.map((d, idx) => `${idx + 1}. ${d}`), ``, `【決議事項】`, ...(decisions.length ? decisions.map((d) => `• ${d}`) : [isCantonese ? `• 暫未偵測到明確決議字眼（可直接喺度手動補充）` : `• 暫未偵測到明確決議字眼（可直接在此手動補充）`]), ``, `【跟進事項 (Action Items)】`, ...(actions.length ? actions.map((a) => `☐ ${a}`) : [`☐ 跟進以上討論事項並確認時間表`])].join("\n");
       }
 
       async function buildMeetingSummary(forceRefresh = false) {
@@ -2085,20 +2218,10 @@
             }
             const isSectionHeader = /^([【\[].+[】\]])$/.test(trimmed);
             bodyParagraphs.push(buildWordParagraphXml(
-              [{
-                text: trimmed,
-                bold: isSectionHeader,
-                color: isSectionHeader ? "242424" : "333333",
-                sizePt: isSectionHeader ? 11.5 : 10.5
-              }],
-              {
-                spaceBefore: isSectionHeader ? 100 : 0,
-                spaceAfter: 60,
-                shadingFill: isSectionHeader ? "EEF0FC" : undefined
-              }
+              [{ text: trimmed, bold: isSectionHeader, color: isSectionHeader ? "242424" : "333333", sizePt: isSectionHeader ? 11.5 : 10.5 }],
+              { spaceBefore: isSectionHeader ? 100 : 0, spaceAfter: 60, shadingFill: isSectionHeader ? "EEF0FC" : undefined }
             ));
           }
-
           bodyParagraphs.push(buildWordParagraphXml([{ text: "", sizePt: 10 }], { spaceAfter: 160, bottomBorder: true }));
         }
 
@@ -2117,15 +2240,8 @@
                 : `#${index + 1} `;
               const isLastLine = tIdx === transEntries.length - 1;
               bodyParagraphs.push(buildWordParagraphXml(
-                [
-                  { text: prefix, bold: true, color: "5B5FC7", sizePt: 11 },
-                  { text: txt, bold: false, color: "242424", sizePt: 11.5 }
-                ],
-                {
-                  spaceBefore: tIdx === 0 ? 80 : 0,
-                  spaceAfter: isLastLine ? 120 : 40,
-                  bottomBorder: isLastLine
-                }
+                [{ text: prefix, bold: true, color: "5B5FC7", sizePt: 11 }, { text: txt, bold: false, color: "242424", sizePt: 11.5 }],
+                { spaceBefore: tIdx === 0 ? 80 : 0, spaceAfter: isLastLine ? 120 : 40, bottomBorder: isLastLine }
               ));
             });
           });
@@ -2239,11 +2355,11 @@
       }
 
       function buildExternalPopupHTML() {
-        return `<!DOCTYPE html><html lang="zh-HK"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>即時懸浮翻譯 | Live Subtitles</title><style>* { box-sizing: border-box; margin: 0; padding: 0; } body { font-family: 'Segoe UI', 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; height: 100vh; overflow: hidden; transition: background-color 0.18s ease, color 0.18s ease; } body.theme-dark { background: #1B1B1F; color: #FFFFFF; } body.theme-light { background: #FFFFFF; color: #242424; } .topbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 12px; border-bottom: 1px solid rgba(128,128,128,0.22); flex-shrink: 0; } body.theme-dark .topbar { background: #26262C; } body.theme-light .topbar { background: #F5F5F5; } .pair-badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #5B5FC7; color: #FFFFFF; white-space: nowrap; } .controls { display: flex; align-items: center; gap: 5px; } button { border: none; border-radius: 6px; padding: 4px 8px; font-size: 11px; font-weight: 600; cursor: pointer; transition: opacity 0.15s ease, background-color 0.15s ease; } button:hover { opacity: 0.9; } .btn-mic { background: #5B5FC7; color: #FFFFFF; display: inline-flex; align-items: center; gap: 5px; } .btn-mic.live { background: #C4314B; } .dot { width: 6px; height: 6px; border-radius: 50%; background: #FFFFFF; } body.theme-dark .btn-tool { background: rgba(255,255,255,0.12); color: #FFFFFF; } body.theme-light .btn-tool { background: #E6E6E6; color: #242424; } .stream { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; } .entry { padding-bottom: 8px; border-bottom: 1px solid rgba(128,128,128,0.16); display: flex; flex-direction: column; gap: 4px; } .entry:last-child { border-bottom: none; padding-bottom: 0; } .trans-row { display: flex; align-items: baseline; gap: 6px; } .lang-tag { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; background: rgba(91, 95, 199, 0.22); color: #8E92F8; flex-shrink: 0; } body.theme-light .lang-tag { background: #EEF0FC; color: #5B5FC7; } .translated { font-weight: 500; line-height: 1.46; word-break: break-word; } .empty { margin: auto; text-align: center; font-size: 13px; opacity: 0.7; padding: 12px; }</style></head><body class="theme-dark"><div class="topbar"><span id="extPairBadge" class="pair-badge">廣東話 + 中文</span><div class="controls"><button id="extMicBtn" type="button" class="btn-mic"><span class="dot"></span><span id="extMicLabel">開始說話</span></button><button id="extThemeBtn" type="button" class="btn-tool" title="切換淺色 / 深色背景">☀️</button><button id="extFontDecBtn" type="button" class="btn-tool" title="縮小字體">A-</button><button id="extFontIncBtn" type="button" class="btn-tool" title="放大字體">A+</button></div></div><div id="extStream" class="stream"><div id="extEmpty" class="empty">Waiting for translation...</div><div id="extList"></div></div></body></html>`;
+        return `<!DOCTYPE html><html lang="zh-HK"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>即時懸浮翻譯 | Live Subtitles</title><style>* { box-sizing: border-box; margin: 0; padding: 0; } body { font-family: 'Segoe UI', 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif; display: flex; flex-direction: column; height: 100vh; overflow: hidden; transition: background-color 0.18s ease, color 0.18s ease; } body.theme-dark { background: #1B1B1F; color: #FFFFFF; } body.theme-light { background: #FFFFFF; color: #242424; } .topbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 12px; border-bottom: 1px solid rgba(128,128,128,0.22); flex-shrink: 0; } body.theme-dark .topbar { background: #26262C; } body.theme-light .topbar { background: #F5F5F5; } .pair-badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #5B5FC7; color: #FFFFFF; white-space: nowrap; } .controls { display: flex; align-items: center; gap: 5px; } button { border: none; border-radius: 6px; padding: 4px 8px; font-size: 11px; font-weight: 600; cursor: pointer; transition: opacity 0.15s ease, background-color 0.15s ease; } button:hover { opacity: 0.9; } .btn-mic { background: #5B5FC7; color: #FFFFFF; display: inline-flex; align-items: center; gap: 5px; } .btn-mic.live { background: #C4314B; } .btn-flush { background: #D97706; color: #FFFFFF; display: none; } .btn-flush.show { display: inline-flex; } .dot { width: 6px; height: 6px; border-radius: 50%; background: #FFFFFF; } body.theme-dark .btn-tool { background: rgba(255,255,255,0.12); color: #FFFFFF; } body.theme-light .btn-tool { background: #E6E6E6; color: #242424; } .stream { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; } .entry { padding-bottom: 8px; border-bottom: 1px solid rgba(128,128,128,0.16); display: flex; flex-direction: column; gap: 4px; } .entry:last-child { border-bottom: none; padding-bottom: 0; } .trans-row { display: flex; align-items: baseline; gap: 6px; } .lang-tag { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; background: rgba(91, 95, 199, 0.22); color: #8E92F8; flex-shrink: 0; } body.theme-light .lang-tag { background: #EEF0FC; color: #5B5FC7; } .translated { font-weight: 500; line-height: 1.46; word-break: break-word; } .empty { margin: auto; text-align: center; font-size: 13px; opacity: 0.7; padding: 12px; }</style></head><body class="theme-dark"><div class="topbar"><span id="extPairBadge" class="pair-badge">英文</span><div class="controls"><button id="extMicBtn" type="button" class="btn-mic"><span class="dot"></span><span id="extMicLabel">開始說話</span></button><button id="extFlushBtn" type="button" class="btn-flush" title="立即送出目前已聆聽的句子翻譯">立即翻譯</button><button id="extThemeBtn" type="button" class="btn-tool" title="切換淺色 / 深色背景">☀️</button><button id="extFontDecBtn" type="button" class="btn-tool" title="縮小字體">A-</button><button id="extFontIncBtn" type="button" class="btn-tool" title="放大字體">A+</button></div></div><div id="extStream" class="stream"><div id="extEmpty" class="empty">Waiting for translation...</div><div id="extList"></div></div></body></html>`;
       }
 
       function buildTextOnlyPopupHTML() {
-        return `<!DOCTYPE html><html lang="zh-HK"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>Text-only popup</title><style>* { box-sizing: border-box; margin: 0; padding: 0; } body { font-family: 'Segoe UI', 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif; height: 100vh; overflow: hidden; display: flex; flex-direction: column; position: relative; transition: background-color 0.18s ease, color 0.18s ease; } body.theme-dark { background: #19231E; color: #FFFFFF; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.88), 0 0 2px rgba(0, 0, 0, 0.95); } body.theme-black { background: #000000; color: #FFFFFF; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.92), 0 0 2px rgba(0, 0, 0, 0.98); } body.theme-light { background: #FFFFFF; color: #1A1A1A; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); } .close-corner { position: fixed; top: 12px; right: 14px; z-index: 25; width: 32px; height: 32px; border-radius: 8px; border: 1px solid rgba(212, 175, 55, 0.65); background: rgba(0, 0, 0, 0.25); color: rgba(255, 255, 255, 0.85); font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background-color 0.15s ease, opacity 0.15s ease; } body.theme-light .close-corner { background: rgba(0, 0, 0, 0.06); color: #242424; border-color: rgba(160, 130, 40, 0.55); } .close-corner:hover { background: rgba(0, 0, 0, 0.55); color: #FFFFFF; } .hover-controls { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 5px 8px; border-radius: 10px; background: rgba(20, 24, 22, 0.86); backdrop-filter: blur(8px); opacity: 0; pointer-events: none; transition: opacity 0.16s ease; text-shadow: none; } body.theme-light .hover-controls { background: rgba(242, 242, 246, 0.94); border: 1px solid #DCDCE0; } body:hover .hover-controls { opacity: 1; pointer-events: auto; } .hover-controls button { border: none; border-radius: 5px; padding: 4px 8px; font-size: 11px; font-weight: 600; cursor: pointer; background: rgba(255,255,255,0.14); color: #FFFFFF; transition: background-color 0.15s ease; } body.theme-light .hover-controls button { background: rgba(0,0,0,0.08); color: #242424; } .hover-controls button:hover:not(:disabled) { background: rgba(91, 95, 199, 0.85); color: #FFFFFF; } .hover-controls button:disabled { opacity: 0.35; cursor: default; } .hover-controls button.active { background: #5B5FC7; color: #FFFFFF; } .hover-controls button.live { background: #C4314B; color: #FFFFFF; } .sent-group { display: inline-flex; align-items: center; gap: 2px; background: rgba(255,255,255,0.08); border-radius: 6px; padding: 1px 3px; } body.theme-light .sent-group { background: rgba(0,0,0,0.05); } .sent-lbl { font-size: 11px; font-weight: 700; padding: 0 4px; color: #FFFFFF; } body.theme-light .sent-lbl { color: #242424; } .stream { flex: 1; overflow-y: auto; padding: 28px 36px; display: flex; flex-direction: column; text-align: center; scrollbar-width: none; } .stream::-webkit-scrollbar { display: none; } .center-stage { margin: auto 0; width: 100%; display: flex; flex-direction: column; gap: 14px; } .text-block { display: flex; flex-direction: column; gap: 4px; align-items: center; } .caption-line { font-weight: 500; line-height: 1.42; word-break: break-word; max-width: 92vw; } .empty { margin: auto; text-align: center; font-size: 22px; font-weight: 400; opacity: 0.92; user-select: none; }</style></head><body class="theme-dark"><button id="toCloseBtn" type="button" class="close-corner" title="關閉視窗">✕</button><div class="hover-controls"><button id="toMicBtn" type="button" title="開始 / 停止說話">🎤</button><div class="sent-group"><button id="toSentDecBtn" type="button" title="減少句數（最少 3 句）">-</button><span id="toSentLbl" class="sent-lbl">3句</span><button id="toSentIncBtn" type="button" title="增加句數（最多 6 句）">+</button></div><button id="toThemeBtn" type="button" title="切換深色 / 純黑 / 淺色背景">深色</button><button id="toFontDecBtn" type="button" title="縮小字體">A-</button><button id="toFontIncBtn" type="button" title="放大字體">A+</button><button id="toFsBtn" type="button" title="切換全螢幕">⛶ 全螢幕</button></div><div id="toStream" class="stream"><div id="toEmpty" class="empty">Waiting for translation...</div><div id="toStage" class="center-stage"><div id="toList" style="display:flex; flex-direction:column; gap:14px;"></div></div></div></body></html>`;
+        return `<!DOCTYPE html><html lang="zh-HK"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>Text-only popup</title><style>* { box-sizing: border-box; margin: 0; padding: 0; } body { font-family: 'Segoe UI', 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif; height: 100vh; overflow: hidden; display: flex; flex-direction: column; position: relative; transition: background-color 0.18s ease, color 0.18s ease; } body.theme-dark { background: #19231E; color: #FFFFFF; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.88), 0 0 2px rgba(0, 0, 0, 0.95); } body.theme-black { background: #000000; color: #FFFFFF; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.92), 0 0 2px rgba(0, 0, 0, 0.98); } body.theme-light { background: #FFFFFF; color: #1A1A1A; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); } .close-corner { position: fixed; top: 12px; right: 14px; z-index: 25; width: 32px; height: 32px; border-radius: 8px; border: 1px solid rgba(212, 175, 55, 0.65); background: rgba(0, 0, 0, 0.25); color: rgba(255, 255, 255, 0.85); font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background-color 0.15s ease, opacity 0.15s ease; } body.theme-light .close-corner { background: rgba(0, 0, 0, 0.06); color: #242424; border-color: rgba(160, 130, 40, 0.55); } .close-corner:hover { background: rgba(0, 0, 0, 0.55); color: #FFFFFF; } .hover-controls { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 5px 8px; border-radius: 10px; background: rgba(20, 24, 22, 0.86); backdrop-filter: blur(8px); opacity: 0; pointer-events: none; transition: opacity 0.16s ease; text-shadow: none; } body.theme-light .hover-controls { background: rgba(242, 242, 246, 0.94); border: 1px solid #DCDCE0; } body:hover .hover-controls { opacity: 1; pointer-events: auto; } .hover-controls button { border: none; border-radius: 5px; padding: 4px 8px; font-size: 11px; font-weight: 600; cursor: pointer; background: rgba(255,255,255,0.14); color: #FFFFFF; transition: background-color 0.15s ease; } body.theme-light .hover-controls button { background: rgba(0,0,0,0.08); color: #242424; } .hover-controls button:hover:not(:disabled) { background: rgba(91, 95, 199, 0.85); color: #FFFFFF; } .hover-controls button:disabled { opacity: 0.35; cursor: default; } .hover-controls button.active { background: #5B5FC7; color: #FFFFFF; } .hover-controls button.live { background: #C4314B; color: #FFFFFF; } .hover-controls button.flush { background: #D97706; color: #FFFFFF; display: none; } .hover-controls button.flush.show { display: inline-block; } .sent-group { display: inline-flex; align-items: center; gap: 2px; background: rgba(255,255,255,0.08); border-radius: 6px; padding: 1px 3px; } body.theme-light .sent-group { background: rgba(0,0,0,0.05); } .sent-lbl { font-size: 11px; font-weight: 700; padding: 0 4px; color: #FFFFFF; } body.theme-light .sent-lbl { color: #242424; } .stream { flex: 1; overflow-y: auto; padding: 28px 36px; display: flex; flex-direction: column; text-align: center; scrollbar-width: none; } .stream::-webkit-scrollbar { display: none; } .center-stage { margin: auto 0; width: 100%; display: flex; flex-direction: column; gap: 14px; } .text-block { display: flex; flex-direction: column; gap: 4px; align-items: center; } .caption-line { font-weight: 500; line-height: 1.42; word-break: break-word; max-width: 92vw; } .empty { margin: auto; text-align: center; font-size: 22px; font-weight: 400; opacity: 0.92; user-select: none; }</style></head><body class="theme-dark"><button id="toCloseBtn" type="button" class="close-corner" title="關閉視窗">✕</button><div class="hover-controls"><button id="toMicBtn" type="button" title="開始 / 停止說話">🎤</button><button id="toFlushBtn" type="button" class="flush" title="立即翻譯">立即翻譯</button><div class="sent-group"><button id="toSentDecBtn" type="button" title="減少句數（最少 3 句）">-</button><span id="toSentLbl" class="sent-lbl">3句</span><button id="toSentIncBtn" type="button" title="增加句數（最多 6 句）">+</button></div><button id="toThemeBtn" type="button" title="切換深色 / 純黑 / 淺色背景">深色</button><button id="toFontDecBtn" type="button" title="縮小字體">A-</button><button id="toFontIncBtn" type="button" title="放大字體">A+</button><button id="toFsBtn" type="button" title="切換全螢幕">⛶ 全螢幕</button></div><div id="toStream" class="stream"><div id="toEmpty" class="empty">Waiting for translation...</div><div id="toStage" class="center-stage"><div id="toList" style="display:flex; flex-direction:column; gap:14px;"></div></div></div></body></html>`;
       }
 
       function cycleTextOnlyTheme() {
@@ -2251,6 +2367,7 @@
         const idx = order.indexOf(state.textOnlyTheme);
         state.textOnlyTheme = order[(idx + 1) % order.length];
         syncPopupView();
+        syncIPadSystemChromeColor();
       }
 
       async function toggleExternalTextOnlyFullscreen(popupWin) {
@@ -2289,6 +2406,7 @@
         if (variant === "text-only") {
           const closeBtn = popupDoc.getElementById("toCloseBtn");
           const micBtn = popupDoc.getElementById("toMicBtn");
+          const flushBtn = popupDoc.getElementById("toFlushBtn");
           const sentDecBtn = popupDoc.getElementById("toSentDecBtn");
           const sentIncBtn = popupDoc.getElementById("toSentIncBtn");
           const themeBtn = popupDoc.getElementById("toThemeBtn");
@@ -2299,6 +2417,7 @@
 
           if (closeBtn) closeBtn.addEventListener("click", () => closePopupMode());
           if (micBtn) micBtn.addEventListener("click", () => toggleMicrophone());
+          if (flushBtn) flushBtn.addEventListener("click", () => flushBufferedSentence(true));
           if (sentDecBtn) sentDecBtn.addEventListener("click", () => adjustTextOnlySentenceLimit(-1));
           if (sentIncBtn) sentIncBtn.addEventListener("click", () => adjustTextOnlySentenceLimit(1));
           if (themeBtn) themeBtn.addEventListener("click", () => cycleTextOnlyTheme());
@@ -2315,10 +2434,12 @@
           return;
         }
         const micBtn = popupDoc.getElementById("extMicBtn");
+        const flushBtn = popupDoc.getElementById("extFlushBtn");
         const themeBtn = popupDoc.getElementById("extThemeBtn");
         const decBtn = popupDoc.getElementById("extFontDecBtn");
         const incBtn = popupDoc.getElementById("extFontIncBtn");
         if (micBtn) micBtn.addEventListener("click", () => toggleMicrophone());
+        if (flushBtn) flushBtn.addEventListener("click", () => flushBufferedSentence(true));
         if (themeBtn) themeBtn.addEventListener("click", () => { state.popupDarkTheme = !state.popupDarkTheme; syncPopupView(); });
         if (decBtn) decBtn.addEventListener("click", () => { state.popupFontSize = Math.max(14, state.popupFontSize - 2); syncPopupView(); });
         if (incBtn) incBtn.addEventListener("click", () => { state.popupFontSize = Math.min(30, state.popupFontSize + 2); syncPopupView(); });
@@ -2329,22 +2450,22 @@
         state.ipadControlsHidden = false;
         els.floatingOverlayCard.classList.remove("ipad-controls-hidden");
         els.floatingOverlayCard.classList.toggle("overlay-fullscreen", state.textOnlyFullscreen);
-        if (state.textOnlyFullscreen) {
+        if (state.textOnlyFullscreen && !IS_IPAD) {
           try {
             if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
               await document.documentElement.requestFullscreen();
             }
           } catch (_) {}
-        } else {
+        } else if (!state.textOnlyFullscreen && !IS_IPAD) {
           try {
             if (document.fullscreenElement && document.exitFullscreen) {
               await document.exitFullscreen();
             }
           } catch (_) {}
         }
-        syncIPadSystemChromeColor();
         updatePopupButtonVisualState();
         syncPopupView();
+        syncIPadSystemChromeColor();
       }
 
       function closePopupMode() {
@@ -2361,8 +2482,8 @@
         els.floatingOverlayCard.classList.add("hidden");
         els.floatingOverlayCard.classList.remove("flex", "text-only-mode", "overlay-fullscreen", "text-only-dark", "text-only-light", "ipad-controls-hidden");
         els.overlayStageCloseBtn.classList.add("hidden");
-        syncIPadSystemChromeColor();
         updatePopupButtonVisualState();
+        syncIPadSystemChromeColor();
       }
 
       async function openTextOnlyFullscreenStage() {
@@ -2374,12 +2495,13 @@
         state.popupMode = "overlay";
         state.popupWindowRef = null;
 
-        els.floatingOverlayCard.classList.remove("hidden", "ipad-controls-hidden");
+        els.floatingOverlayCard.classList.remove("hidden");
         els.floatingOverlayCard.classList.add("flex", "text-only-mode");
         await setOverlayFullscreen(true);
         showToast(IS_IPAD
-          ? `已開啟 Text-only 全螢幕（點擊畫面中央可隱藏／顯示工具列）`
-          : `已開啟 Text-only 全螢幕顯示（顯示最新 ${state.textOnlyMaxSentences} 句翻譯）`);
+          ? `已開啟全螢幕顯示（輕點字幕區可隱藏／顯示工具列）`
+          : `已開啟 Text-only 全螢幕顯示（顯示最新 ${state.textOnlyMaxSentences} 句翻譯）`
+        );
       }
 
       async function openPopupMode(variant = "standard") {
@@ -2397,13 +2519,13 @@
         state.textOnlyFullscreen = false;
         state.ipadControlsHidden = false;
         const isTextOnly = variant === "text-only";
-        const htmlContent = isTextOnly ? buildTextOnlyPopupHTML() : buildExternalPopupHTML();
-        const winWidth = isTextOnly ? 640 : 480;
-        const winHeight = isTextOnly ? 260 : 300;
 
-        // On Desktop: keep original PiP -> window.open -> built-in overlay order
-        // On iPad: use crisp built-in overlay directly so Safari never spawns a separate tab that interrupts mic
+        // On iPad, use the sharp built-in overlay directly (avoiding Safari popup blockers)
         if (!IS_IPAD) {
+          const htmlContent = isTextOnly ? buildTextOnlyPopupHTML() : buildExternalPopupHTML();
+          const winWidth = isTextOnly ? 640 : 480;
+          const winHeight = isTextOnly ? 260 : 300;
+
           if ("documentPictureInPicture" in window) {
             try {
               const pipWin = await window.documentPictureInPicture.requestWindow({ width: winWidth, height: winHeight });
@@ -2437,10 +2559,10 @@
         els.floatingOverlayCard.classList.remove("hidden", "overlay-fullscreen", "ipad-controls-hidden");
         els.floatingOverlayCard.classList.add("flex");
         els.floatingOverlayCard.classList.toggle("text-only-mode", isTextOnly);
-        syncIPadSystemChromeColor();
         updatePopupButtonVisualState();
         syncPopupView();
-        showToast(isTextOnly ? `已開啟 Text-only 懸浮字幕（顯示 ${state.textOnlyMaxSentences} 句）` : "已開啟內建可拖曳懸浮翻譯視窗");
+        syncIPadSystemChromeColor();
+        showToast(isTextOnly ? `已開啟 Text-only 懸浮字幕（顯示 ${state.textOnlyMaxSentences} 句）` : "已開啟可拖曳懸浮翻譯視窗");
       }
 
       function syncPopupView() {
@@ -2455,13 +2577,20 @@
 
         // 1. External PiP or Browser Popup Window (Desktop)
         if ((state.popupMode === "pip" || state.popupMode === "window") && state.popupWindowRef) {
-          if (state.popupWindowRef.closed) { state.popupWindowRef = null; state.popupMode = "none"; state.textOnlyFullscreen = false; updatePopupButtonVisualState(); return; }
+          if (state.popupWindowRef.closed) {
+            state.popupWindowRef = null;
+            state.popupMode = "none";
+            state.textOnlyFullscreen = false;
+            updatePopupButtonVisualState();
+            return;
+          }
           const doc = state.popupWindowRef.document;
           if (!doc || !doc.body) return;
 
           if (isTextOnly) {
             doc.body.className = `theme-${state.textOnlyTheme}`;
             const micBtn = doc.getElementById("toMicBtn");
+            const flushBtn = doc.getElementById("toFlushBtn");
             const sentDecBtn = doc.getElementById("toSentDecBtn");
             const sentLbl = doc.getElementById("toSentLbl");
             const sentIncBtn = doc.getElementById("toSentIncBtn");
@@ -2473,6 +2602,7 @@
             const streamEl = doc.getElementById("toStream");
 
             if (micBtn) micBtn.className = state.isRecording ? "live" : "";
+            if (flushBtn) flushBtn.className = state.isRecording ? "flush show" : "flush";
             if (sentLbl) sentLbl.textContent = `${maxCount}句`;
             if (sentDecBtn) sentDecBtn.disabled = maxCount <= TEXT_ONLY_MIN_SENTENCES;
             if (sentIncBtn) sentIncBtn.disabled = maxCount >= TEXT_ONLY_MAX_SENTENCES;
@@ -2499,11 +2629,11 @@
             return;
           }
 
-          // Standard External Popup (Translated sentences only)
           doc.body.className = state.popupDarkTheme ? "theme-dark" : "theme-light";
           const pairEl = doc.getElementById("extPairBadge");
           const micBtn = doc.getElementById("extMicBtn");
           const micLbl = doc.getElementById("extMicLabel");
+          const flushBtn = doc.getElementById("extFlushBtn");
           const themeBtn = doc.getElementById("extThemeBtn");
           const emptyEl = doc.getElementById("extEmpty");
           const listEl = doc.getElementById("extList");
@@ -2512,6 +2642,7 @@
           if (pairEl) pairEl.textContent = targetLabel;
           if (micBtn) micBtn.className = state.isRecording ? "btn-mic live" : "btn-mic";
           if (micLbl) micLbl.textContent = state.isRecording ? "停止說話" : "開始說話";
+          if (flushBtn) flushBtn.className = state.isRecording ? "btn-flush show" : "btn-flush";
           if (themeBtn) themeBtn.textContent = state.popupDarkTheme ? "☀️" : "🌙";
           if (emptyEl) emptyEl.style.display = recentEntries.length === 0 ? "block" : "none";
           if (listEl) {
@@ -2526,18 +2657,21 @@
           return;
         }
 
-        // 2. Built-in Fallback / Fullscreen Stage Overlay (Translated sentences only)
+        // 2. Built-in Fallback / Fullscreen Stage Overlay (iPad & Fallback)
         if (state.popupMode === "overlay") {
           els.floatingOverlayCard.classList.toggle("text-only-mode", isTextOnly);
           els.floatingOverlayCard.classList.toggle("overlay-fullscreen", isTextOnly && state.textOnlyFullscreen);
           els.overlayStageCloseBtn.classList.toggle("hidden", !isTextOnly);
           els.overlaySentLimitGroup.classList.toggle("hidden", !isTextOnly);
           els.overlayFullscreenBtn.classList.toggle("hidden", !isTextOnly);
-          els.overlayCloseBtn.classList.toggle("hidden", isTextOnly);
+          els.overlayCloseBtn.classList.toggle("hidden", isTextOnly && !IS_IPAD);
 
           els.overlayPairBadge.textContent = isTextOnly ? `Text-only · ${maxCount}句` : targetLabel;
           els.overlayMicLabel.textContent = state.isRecording ? "停止說話" : "開始說話";
-          els.overlayMicBtn.className = state.isRecording ? "inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-teams-danger text-white transition" : "inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-teams-primary hover:bg-teams-primaryHover text-white transition";
+          els.overlayMicBtn.className = state.isRecording
+            ? "inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-teams-danger text-white transition"
+            : "inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-teams-primary hover:bg-teams-primaryHover text-white transition";
+          els.overlayFlushNowBtn.classList.toggle("hidden", !state.isRecording);
 
           if (isTextOnly) {
             els.overlaySentCountLabel.textContent = `${maxCount}句`;
@@ -2555,20 +2689,18 @@
               els.floatingOverlayCard.classList.add("bg-white", "text-teams-text", "border-teams-border", "text-only-light");
               els.overlayDragHandle.classList.remove("bg-[#26262C]", "border-white/10");
               els.overlayDragHandle.classList.add("bg-[#F5F5F5]", "border-teams-border");
-              els.overlayStageCloseBtn.className = "fixed top-3 right-3 z-20 w-8 h-8 rounded-lg border border-[#A08228]/55 bg-black/5 hover:bg-black/15 text-teams-text flex items-center justify-center text-sm transition";
+              els.overlayStageCloseBtn.className = "absolute top-2.5 right-2.5 z-20 w-8 h-8 rounded-lg border border-[#A08228]/55 bg-black/5 hover:bg-black/15 text-teams-text flex items-center justify-center text-sm transition";
             } else if (state.textOnlyTheme === "black") {
               els.floatingOverlayCard.classList.add("bg-black", "text-white", "border-[#3B3B45]", "text-only-dark");
               els.overlayDragHandle.classList.remove("bg-[#F5F5F5]", "border-teams-border");
               els.overlayDragHandle.classList.add("bg-[#26262C]", "border-white/10");
-              els.overlayStageCloseBtn.className = "fixed top-3 right-3 z-20 w-8 h-8 rounded-lg border border-[#D4AF37]/65 bg-black/30 hover:bg-black/60 text-white/85 hover:text-white flex items-center justify-center text-sm transition";
+              els.overlayStageCloseBtn.className = "absolute top-2.5 right-2.5 z-20 w-8 h-8 rounded-lg border border-[#D4AF37]/65 bg-black/30 hover:bg-black/60 text-white/85 hover:text-white flex items-center justify-center text-sm transition";
             } else {
               els.floatingOverlayCard.classList.add("bg-[#19231E]", "text-white", "border-[#3B3B45]", "text-only-dark");
               els.overlayDragHandle.classList.remove("bg-[#F5F5F5]", "border-teams-border");
               els.overlayDragHandle.classList.add("bg-[#26262C]", "border-white/10");
-              els.overlayStageCloseBtn.className = "fixed top-3 right-3 z-20 w-8 h-8 rounded-lg border border-[#D4AF37]/65 bg-black/25 hover:bg-black/55 text-white/85 hover:text-white flex items-center justify-center text-sm transition";
+              els.overlayStageCloseBtn.className = "absolute top-2.5 right-2.5 z-20 w-8 h-8 rounded-lg border border-[#D4AF37]/65 bg-black/25 hover:bg-black/55 text-white/85 hover:text-white flex items-center justify-center text-sm transition";
             }
-
-            syncIPadSystemChromeColor();
 
             const hasContent = recentEntries.length > 0;
             els.overlayEmptyHint.textContent = "Waiting for translation...";
@@ -2624,18 +2756,28 @@
         let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
         function startDrag(clientX, clientY, target) {
           if (target.closest("button") || state.textOnlyFullscreen) return;
-          dragging = true; const rect = els.floatingOverlayCard.getBoundingClientRect(); startX = clientX; startY = clientY; origLeft = Math.round(rect.left); origTop = Math.round(rect.top);
-          els.floatingOverlayCard.style.right = "auto"; els.floatingOverlayCard.style.bottom = "auto"; els.floatingOverlayCard.style.left = `${origLeft}px`; els.floatingOverlayCard.style.top = `${origTop}px`;
+          dragging = true;
+          const rect = els.floatingOverlayCard.getBoundingClientRect();
+          startX = clientX;
+          startY = clientY;
+          origLeft = Math.round(rect.left);
+          origTop = Math.round(rect.top);
+          els.floatingOverlayCard.style.right = "auto";
+          els.floatingOverlayCard.style.bottom = "auto";
+          els.floatingOverlayCard.style.left = `${origLeft}px`;
+          els.floatingOverlayCard.style.top = `${origTop}px`;
         }
         function moveDrag(clientX, clientY) {
           if (!dragging || state.textOnlyFullscreen) return;
-          const maxLeft = Math.max(0, window.innerWidth - els.floatingOverlayCard.offsetWidth), maxTop = Math.max(0, window.innerHeight - els.floatingOverlayCard.offsetHeight);
+          const maxLeft = Math.max(0, window.innerWidth - els.floatingOverlayCard.offsetWidth);
+          const maxTop = Math.max(0, window.innerHeight - els.floatingOverlayCard.offsetHeight);
           const nextLeft = Math.round(Math.min(Math.max(0, origLeft + clientX - startX), maxLeft));
           const nextTop = Math.round(Math.min(Math.max(0, origTop + clientY - startY), maxTop));
           els.floatingOverlayCard.style.left = `${nextLeft}px`;
           els.floatingOverlayCard.style.top = `${nextTop}px`;
         }
         function endDrag() { dragging = false; }
+
         els.overlayDragHandle.addEventListener("mousedown", (e) => startDrag(e.clientX, e.clientY, e.target));
         document.addEventListener("mousemove", (e) => moveDrag(e.clientX, e.clientY));
         document.addEventListener("mouseup", endDrag);
@@ -2644,14 +2786,20 @@
         document.addEventListener("touchend", endDrag);
       }
 
-      function clearInterimState() {
+      // =====================================================================
+      // SPEECH RECOGNITION ENGINE (REUSE INSTANCE + FILE:// GUARD + FULL SENTENCE)
+      // =====================================================================
+      function clearSpeechBuffers() {
         clearTimeout(state.silenceCommitTimer);
+        state.pendingFinalBuffer = "";
         state.interimBuffer = "";
+        state.activeInterimIndices = [];
         els.interimSpeechBubble.classList.add("hidden");
       }
 
       function showListeningBubble() {
-        if (!state.interimBuffer.trim()) {
+        const hasBufferedSpeech = Boolean((state.pendingFinalBuffer + state.interimBuffer).trim());
+        if (!hasBufferedSpeech) {
           els.interimSpeechBubble.classList.add("hidden");
           return;
         }
@@ -2662,26 +2810,42 @@
       function updateRecordingVisualState(isRec) {
         state.isRecording = isRec;
         if (isRec) {
-          els.teamsMicBtn.className = "inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl text-sm font-semibold text-white bg-teams-danger hover:opacity-95 active:scale-[0.99] shadow-sm transition shrink-0 recording";
-          els.dockMicIcon.classList.add("hidden"); els.dockWaveBars.classList.remove("hidden"); els.dockWaveBars.classList.add("inline-flex"); els.dockMicLabel.textContent = "停止說話";
+          els.teamsMicBtn.className = "flex-1 sm:flex-initial inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl text-sm font-semibold text-white bg-teams-danger hover:opacity-95 active:scale-[0.99] shadow-sm transition shrink-0 recording";
+          els.dockMicIcon.classList.add("hidden");
+          els.dockWaveBars.classList.remove("hidden");
+          els.dockWaveBars.classList.add("inline-flex");
+          els.dockMicLabel.textContent = "停止說話";
+          els.dockFlushNowBtn.classList.remove("hidden");
+          els.dockFlushNowBtn.classList.add("inline-flex");
           els.liveStatusPill.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FDF2F4] text-teams-danger border border-[#F3C6CE] transition-colors";
-          els.liveStatusDot.className = "w-2 h-2 rounded-full bg-teams-danger animate-pulse"; els.liveStatusLabel.textContent = "持續聆聽中";
+          els.liveStatusDot.className = "w-2 h-2 rounded-full bg-teams-danger animate-pulse";
+          els.liveStatusLabel.textContent = state.pauseModeMs === 0 ? "手動聆聽中" : "持續聆聽中";
         } else {
-          els.teamsMicBtn.className = "inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl text-sm font-semibold text-white bg-teams-primary hover:bg-teams-primaryHover active:scale-[0.99] shadow-sm transition shrink-0";
-          els.dockMicIcon.classList.remove("hidden"); els.dockWaveBars.classList.add("hidden"); els.dockWaveBars.classList.remove("inline-flex"); els.dockMicLabel.textContent = "開始說話";
+          els.teamsMicBtn.className = "flex-1 sm:flex-initial inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl text-sm font-semibold text-white bg-teams-primary hover:bg-teams-primaryHover active:scale-[0.99] shadow-sm transition shrink-0";
+          els.dockMicIcon.classList.remove("hidden");
+          els.dockWaveBars.classList.add("hidden");
+          els.dockWaveBars.classList.remove("inline-flex");
+          els.dockMicLabel.textContent = "開始說話";
+          els.dockFlushNowBtn.classList.add("hidden");
+          els.dockFlushNowBtn.classList.remove("inline-flex");
           els.liveStatusPill.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#F5F5F5] text-teams-muted border border-teams-border transition-colors";
-          els.liveStatusDot.className = "w-2 h-2 rounded-full bg-emerald-500"; els.liveStatusLabel.textContent = "就緒";
+          els.liveStatusDot.className = "w-2 h-2 rounded-full bg-emerald-500";
+          els.liveStatusLabel.textContent = "就緒";
         }
         syncPopupView();
       }
 
       function teardownRecognition() {
         state.recognitionSessionId += 1;
+        state.sessionStarted = false;
+        state.activeCommittedSet = null;
+        state.activeInterimIndices = [];
         clearTimeout(state.silenceCommitTimer);
         clearTimeout(state.restartTimer);
         if (state.recognition) {
           const oldRec = state.recognition;
           state.recognition = null;
+          state.recognitionLang = null;
           try {
             oldRec.onstart = null;
             oldRec.onresult = null;
@@ -2703,23 +2867,41 @@
           return;
         }
         state.speechSupported = true;
-        teardownRecognition();
+        clearTimeout(state.restartTimer);
+
+        const activeLang = state.spokenLang;
+        // Reuse existing SpeechRecognition instance when language is unchanged to avoid redundant permission prompts
+        const canReuseInstance = Boolean(state.recognition && state.recognitionLang === activeLang);
+        if (!canReuseInstance) {
+          teardownRecognition();
+        }
 
         const sessionId = ++state.recognitionSessionId;
-        const activeLang = state.spokenLang;
-        const recognition = new SpeechRecognition();
-        const committedSegmentIndices = new Set();
+        state.sessionStarted = false;
+        state.sessionStartTime = Date.now();
+        state.lastRecognitionError = "";
 
-        if (activeLang !== "auto") {
-          recognition.lang = activeLang;
+        const recognition = canReuseInstance ? state.recognition : new SpeechRecognition();
+        const committedSegmentIndices = new Set();
+        state.activeCommittedSet = committedSegmentIndices;
+        state.activeInterimIndices = [];
+
+        if (!canReuseInstance) {
+          if (activeLang !== "auto") {
+            recognition.lang = activeLang;
+          }
+          recognition.continuous = true;
+          recognition.interimResults = true;
+          recognition.maxAlternatives = 1;
+          state.recognition = recognition;
+          state.recognitionLang = activeLang;
         }
-        recognition.continuous = true;
-        recognition.interimResults = true;
-        recognition.maxAlternatives = 1;
 
         recognition.onstart = () => {
           if (sessionId !== state.recognitionSessionId) return;
-          state.restartBackoffMs = 150;
+          state.sessionStarted = true;
+          state.sessionStartTime = Date.now();
+          state.restartBackoffMs = 200;
           if (state.isRecording) {
             updateRecordingVisualState(true);
           }
@@ -2727,47 +2909,40 @@
 
         recognition.onresult = (event) => {
           if (sessionId !== state.recognitionSessionId) return;
-          state.restartBackoffMs = 150;
-          let finalizedChunk = "", interimChunk = "";
-          const activeInterimIndices = [];
+          state.restartBackoffMs = 200;
+          state.consecutiveFastEnds = 0;
+
+          let newlyFinalized = "";
+          let currentInterim = "";
+          const latestInterimIndices = [];
 
           for (let i = 0; i < event.results.length; i++) {
             if (committedSegmentIndices.has(i)) continue;
             if (event.results[i].isFinal) {
               committedSegmentIndices.add(i);
-              finalizedChunk += event.results[i][0].transcript;
+              newlyFinalized = joinSpeechParts(newlyFinalized, event.results[i][0].transcript);
             } else {
-              activeInterimIndices.push(i);
-              interimChunk += event.results[i][0].transcript;
+              latestInterimIndices.push(i);
+              currentInterim = joinSpeechParts(currentInterim, event.results[i][0].transcript);
             }
           }
 
-          // When speech engine finalizes a full sentence, translate & display immediately
-          if (finalizedChunk.trim()) {
-            clearTimeout(state.silenceCommitTimer);
-            commitRecognizedSentence(finalizedChunk.trim());
-            return;
+          // Merge finalized fragments into the full-sentence buffer instead of translating word-by-word
+          if (newlyFinalized) {
+            state.pendingFinalBuffer = joinSpeechParts(state.pendingFinalBuffer, newlyFinalized);
           }
+          state.interimBuffer = currentInterim;
+          state.activeInterimIndices = latestInterimIndices;
 
-          // While speaking: buffer silently (no word-by-word translation, no spoken text shown)
-          // Commit and translate the complete sentence once speaker pauses
-          if (interimChunk.trim()) {
-            state.interimBuffer = interimChunk.trim();
+          if ((state.pendingFinalBuffer + state.interimBuffer).trim()) {
             showListeningBubble();
-            clearTimeout(state.silenceCommitTimer);
-            state.silenceCommitTimer = setTimeout(() => {
-              if (sessionId !== state.recognitionSessionId) return;
-              const flushed = state.interimBuffer.trim();
-              if (flushed && state.isRecording) {
-                activeInterimIndices.forEach((idx) => committedSegmentIndices.add(idx));
-                commitRecognizedSentence(flushed);
-              }
-            }, PAUSE_COMMIT_MS);
+            scheduleSentenceFlush(sessionId);
           }
         };
 
         recognition.onerror = (event) => {
           if (sessionId !== state.recognitionSessionId) return;
+          state.lastRecognitionError = event.error || "";
           if (event.error === "no-speech" || event.error === "aborted") return;
           if (event.error === "network") {
             state.restartBackoffMs = Math.min(2000, state.restartBackoffMs * 2);
@@ -2777,7 +2952,7 @@
           if (event.error === "language-not-supported" || event.error === "not-allowed" || event.error === "service-not-allowed") {
             state.isRecording = false;
             teardownRecognition();
-            clearInterimState();
+            clearSpeechBuffers();
             updateRecordingVisualState(false);
             els.micFallbackText.textContent = event.error === "language-not-supported"
               ? `目前瀏覽器不支援 ${SPOKEN_LANGUAGES[activeLang].engineLabel} 語音識別，請改用 Chrome / Edge 或點擊「試講一句」。`
@@ -2789,13 +2964,49 @@
 
         recognition.onend = () => {
           if (sessionId !== state.recognitionSessionId) return;
-          const leftover = state.interimBuffer.trim();
-          if (leftover) commitRecognizedSentence(leftover);
-          state.recognition = null;
-          clearInterimState();
+
+          // Preserve any interim words into pendingFinalBuffer so auto-restart never splits a sentence
+          if (state.interimBuffer.trim()) {
+            state.pendingFinalBuffer = joinSpeechParts(state.pendingFinalBuffer, state.interimBuffer);
+            state.interimBuffer = "";
+          }
+          state.activeInterimIndices = [];
+
+          const hadStarted = state.sessionStarted;
+          const runDurationMs = Date.now() - state.sessionStartTime;
+          state.sessionStarted = false;
+
+          // Guard 1: If recognition ended before ever starting (e.g., user dismissed prompt), NEVER loop-restart
+          if (!hadStarted) {
+            state.isRecording = false;
+            updateRecordingVisualState(false);
+            return;
+          }
+
+          // Guard 2: On file://, Chrome cannot remember mic permission across restarts.
+          if (IS_FILE_PROTOCOL) {
+            if (state.lastRecognitionError === "no-speech" || runDurationMs < 5000) {
+              state.consecutiveFastEnds += 1;
+            } else {
+              state.consecutiveFastEnds = 0;
+            }
+            if (state.lastRecognitionError === "no-speech" || state.consecutiveFastEnds >= 2) {
+              state.isRecording = false;
+              updateRecordingVisualState(false);
+              if (state.pendingFinalBuffer.trim()) {
+                flushBufferedSentence(false);
+              }
+              els.micFallbackBanner.classList.remove("hidden");
+              showToast("已暫停聆聽以避免本機檔案重複彈出權限視窗（建議改用 localhost 開啟）");
+              return;
+            }
+          }
 
           // Keep listening continuously until the user manually clicks "停止說話"
           if (state.isRecording) {
+            if (state.pendingFinalBuffer.trim()) {
+              scheduleSentenceFlush(sessionId);
+            }
             const delay = state.restartBackoffMs;
             clearTimeout(state.restartTimer);
             state.restartTimer = setTimeout(() => {
@@ -2804,15 +3015,17 @@
               }
             }, delay);
           } else {
+            if (state.pendingFinalBuffer.trim()) {
+              flushBufferedSentence(false);
+            }
             updateRecordingVisualState(false);
           }
         };
 
-        state.recognition = recognition;
         try {
           recognition.start();
         } catch (_) {
-          if (state.isRecording && isAutoRestart) {
+          if (state.isRecording && isAutoRestart && !IS_FILE_PROTOCOL) {
             state.restartBackoffMs = Math.min(2000, state.restartBackoffMs * 2);
             clearTimeout(state.restartTimer);
             state.restartTimer = setTimeout(() => {
@@ -2820,6 +3033,7 @@
             }, state.restartBackoffMs);
           } else {
             state.isRecording = false;
+            teardownRecognition();
             updateRecordingVisualState(false);
             showToast("無法啟動麥克風，請再試一次");
           }
@@ -2836,43 +3050,70 @@
         }
         if (state.isRecording) {
           state.isRecording = false;
-          const pendingText = state.interimBuffer.trim();
+          const pendingText = joinSpeechParts(state.pendingFinalBuffer, state.interimBuffer).trim();
           teardownRecognition();
-          clearInterimState();
+          clearSpeechBuffers();
           updateRecordingVisualState(false);
-          if (pendingText) commitRecognizedSentence(pendingText);
-          showToast("已手動停止語音翻譯");
+          if (pendingText) {
+            enqueueTranslationJob(pendingText, state.spokenLang, state.targetLang);
+          }
+          showToast("已停止聆聽");
         } else {
           state.isRecording = true;
-          state.restartBackoffMs = 150;
+          state.restartBackoffMs = 200;
+          state.consecutiveFastEnds = 0;
           updateRecordingVisualState(true);
           createAndStartRecognition(false);
-          showToast("已開始持續聆聽，停頓後將直接顯示完整翻譯句子");
+          if (state.pauseModeMs === 0) {
+            showToast("已開啟手動模式：講完後請按「停止說話」或「立即翻譯」整段翻譯");
+          } else {
+            const sec = (state.pauseModeMs / 1000).toFixed(1).replace(/\.0$/, "");
+            showToast(`已開始持續聆聽，停頓 ${sec} 秒或按「立即翻譯」後一次過翻譯`);
+          }
         }
       }
 
+      // =====================================================================
+      // TTS, CLIPBOARD & CLEAR HELPERS
+      // =====================================================================
       function speakText(text, langCode) {
         if (!text || !text.trim()) return;
         if (!("speechSynthesis" in window)) { showToast("此瀏覽器不支援語音朗讀功能"); return; }
         try {
-          window.speechSynthesis.cancel(); const utterance = new SpeechSynthesisUtterance(text); utterance.lang = langCode; utterance.rate = 0.98;
+          window.speechSynthesis.cancel();
+          const utterance = new SpeechSynthesisUtterance(text);
+          utterance.lang = langCode;
+          utterance.rate = 0.98;
           const voices = window.speechSynthesis.getVoices();
           if (voices.length > 0) {
-            let match = voices.find((v) => v.lang.toLowerCase() === langCode.toLowerCase()) || (langCode === "zh-HK" ? voices.find((v) => /hk|cantonese|yue/i.test(v.lang + " " + v.name)) : null) || voices.find((v) => v.lang.toLowerCase().startsWith(langCode.split("-")[0].toLowerCase()));
+            let match = voices.find((v) => v.lang.toLowerCase() === langCode.toLowerCase())
+              || (langCode === "zh-HK" ? voices.find((v) => /hk|cantonese|yue/i.test(v.lang + " " + v.name)) : null)
+              || voices.find((v) => v.lang.toLowerCase().startsWith(langCode.split("-")[0].toLowerCase()));
             if (match) utterance.voice = match;
           }
           window.speechSynthesis.speak(utterance);
-        } catch (_) { showToast("語音播放失敗"); }
+        } catch (_) {
+          showToast("語音播放失敗");
+        }
       }
 
       function copyTextToClipboard(text) {
         if (!text) return;
         try {
-          const textarea = document.createElement("textarea"); textarea.value = text; textarea.setAttribute("readonly", ""); textarea.style.position = "fixed"; textarea.style.left = "-9999px";
-          document.body.appendChild(textarea); textarea.select(); const ok = document.execCommand("copy"); document.body.removeChild(textarea);
+          const textarea = document.createElement("textarea");
+          textarea.value = text;
+          textarea.setAttribute("readonly", "");
+          textarea.style.position = "fixed";
+          textarea.style.left = "-9999px";
+          document.body.appendChild(textarea);
+          textarea.select();
+          const ok = document.execCommand("copy");
+          document.body.removeChild(textarea);
           if (ok) { showToast("已複製到剪貼簿"); return; }
         } catch (_) {}
-        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => showToast("已複製到剪貼簿")).catch(() => showToast("複製失敗"));
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast("已複製到剪貼簿")).catch(() => showToast("複製失敗"));
+        }
       }
 
       function copyAllTranscriptText() {
@@ -2883,11 +3124,21 @@
       function handleClearTranscript() {
         if (state.entries.length === 0) { showToast("逐字稿目前是空的"); return; }
         if (!state.clearPending) {
-          state.clearPending = true; els.clearBtnLabel.textContent = "確定清除？"; els.clearTranscriptBtn.classList.add("bg-[#FDF2F4]", "text-teams-danger");
-          clearTimeout(state.clearTimer); state.clearTimer = setTimeout(() => { state.clearPending = false; els.clearBtnLabel.textContent = "清除"; els.clearTranscriptBtn.classList.remove("bg-[#FDF2F4]", "text-teams-danger"); }, 3000);
+          state.clearPending = true;
+          els.clearBtnLabel.textContent = "確定清除？";
+          els.clearTranscriptBtn.classList.add("bg-[#FDF2F4]", "text-teams-danger");
+          clearTimeout(state.clearTimer);
+          state.clearTimer = setTimeout(() => {
+            state.clearPending = false;
+            els.clearBtnLabel.textContent = "清除";
+            els.clearTranscriptBtn.classList.remove("bg-[#FDF2F4]", "text-teams-danger");
+          }, 3000);
           return;
         }
-        clearTimeout(state.clearTimer); state.clearPending = false; els.clearBtnLabel.textContent = "清除"; els.clearTranscriptBtn.classList.remove("bg-[#FDF2F4]", "text-teams-danger");
+        clearTimeout(state.clearTimer);
+        state.clearPending = false;
+        els.clearBtnLabel.textContent = "清除";
+        els.clearTranscriptBtn.classList.remove("bg-[#FDF2F4]", "text-teams-danger");
         state.entries = [];
         state.lastGeneratedSummary = "";
         state.lastSummaryEntryCount = -1;
@@ -2895,6 +3146,9 @@
         showToast("已清除所有逐字稿");
       }
 
+      // =====================================================================
+      // EVENT BINDINGS
+      // =====================================================================
       function bindEvents() {
         // Meeting Summary Modal Events
         els.summarizeMeetingBtn.addEventListener("click", openSummaryModal);
@@ -2914,10 +3168,9 @@
           }
         });
         document.addEventListener("fullscreenchange", () => {
-          if (!document.fullscreenElement && state.popupMode === "overlay" && state.textOnlyFullscreen) {
+          if (!document.fullscreenElement && state.popupMode === "overlay" && state.textOnlyFullscreen && !IS_IPAD) {
             state.textOnlyFullscreen = false;
             els.floatingOverlayCard.classList.remove("overlay-fullscreen");
-            syncIPadSystemChromeColor();
             updatePopupButtonVisualState();
             syncPopupView();
           }
@@ -2986,6 +3239,7 @@
         });
 
         els.overlayMicBtn.addEventListener("click", toggleMicrophone);
+        els.overlayFlushNowBtn.addEventListener("click", () => flushBufferedSentence(true));
         els.overlaySentDecBtn.addEventListener("click", () => adjustTextOnlySentenceLimit(-1));
         els.overlaySentIncBtn.addEventListener("click", () => adjustTextOnlySentenceLimit(1));
         els.overlayThemeBtn.addEventListener("click", () => {
@@ -3006,11 +3260,11 @@
           setOverlayFullscreen(!state.textOnlyFullscreen);
         });
         els.overlayFeedBody.addEventListener("dblclick", () => {
-          if (!IS_IPAD && state.popupMode === "overlay" && state.popupVariant === "text-only") {
+          if (state.popupMode === "overlay" && state.popupVariant === "text-only" && !IS_IPAD) {
             setOverlayFullscreen(!state.textOnlyFullscreen);
           }
         });
-        // On iPad: single tap on Text-only stage cleanly toggles the top toolbar without hover blur
+        // On iPad, tapping the Text-only stage cleanly toggles the top toolbar without blurring
         els.overlayFeedBody.addEventListener("click", () => {
           if (IS_IPAD && state.popupMode === "overlay" && state.popupVariant === "text-only") {
             state.ipadControlsHidden = !state.ipadControlsHidden;
@@ -3021,7 +3275,10 @@
           closePopupMode();
           showToast("已關閉 Text-only 視窗");
         });
-        els.overlayCloseBtn.addEventListener("click", () => { closePopupMode(); showToast("已關閉懸浮視窗"); });
+        els.overlayCloseBtn.addEventListener("click", () => {
+          closePopupMode();
+          showToast("已關閉懸浮視窗");
+        });
 
         // Settings Popover Events
         els.settingsGearBtn.addEventListener("click", (e) => { e.stopPropagation(); toggleSettingsPopover(); });
@@ -3029,6 +3286,22 @@
           if (!els.settingsPopover.contains(e.target) && !els.settingsGearBtn.contains(e.target)) toggleSettingsPopover(false);
           if (!els.exportPopover.contains(e.target) && !els.exportMenuBtn.contains(e.target)) toggleExportPopover(false);
           if (!els.popupPopover.contains(e.target) && !els.popupWindowBtn.contains(e.target)) togglePopupPopover(false);
+        });
+        els.popoverPauseModeSelect.addEventListener("change", (e) => {
+          const val = parseInt(e.target.value, 10);
+          state.pauseModeMs = Number.isNaN(val) ? 2000 : val;
+          try {
+            localStorage.setItem(STORAGE_PAUSE_MODE, String(state.pauseModeMs));
+          } catch (_) {}
+          updateListeningHintText();
+          updateRecordingVisualState(state.isRecording);
+          if (state.isRecording && (state.pendingFinalBuffer + state.interimBuffer).trim()) {
+            scheduleSentenceFlush(state.recognitionSessionId);
+          }
+          showToast(state.pauseModeMs === 0
+            ? "已切換為手動模式：按「停止說話」或「立即翻譯」才整段翻譯"
+            : `已設定停頓 ${(state.pauseModeMs / 1000).toFixed(1).replace(/\.0$/, "")} 秒後翻譯完整句子`
+          );
         });
         els.popoverApiKeyInput.addEventListener("input", (e) => {
           state.userApiKey = e.target.value.trim();
@@ -3041,32 +3314,59 @@
         [els.barSpokenSelect, els.popoverSpokenSelect].forEach((sel) => sel.addEventListener("change", (e) => setLanguagePair(e.target.value, state.targetLang)));
         [els.barTargetSelect, els.popoverTargetSelect].forEach((sel) => sel.addEventListener("change", (e) => setLanguagePair(state.spokenLang, e.target.value)));
         els.swapLangBtn.addEventListener("click", swapLanguagePair);
-        els.pairPills.forEach((pill) => pill.addEventListener("click", () => { const [spoken, target] = pill.dataset.pair.split(":"); setLanguagePair(spoken, target); }));
-        els.toggleCantoneseColloquialBtn.addEventListener("click", () => { state.cantoneseColloquial = !state.cantoneseColloquial; updateToggleSwitchUI(els.toggleCantoneseColloquialBtn, els.toggleCantoneseColloquialKnob, state.cantoneseColloquial); showToast(state.cantoneseColloquial ? "已切換為廣東話地道口語模式" : "已切換為繁體書面語模式"); });
-        els.toggleAutoSpeakBtn.addEventListener("click", () => { state.autoSpeak = !state.autoSpeak; updateToggleSwitchUI(els.toggleAutoSpeakBtn, els.toggleAutoSpeakKnob, state.autoSpeak); showToast(state.autoSpeak ? "已開啟自動語音朗讀" : "已關閉自動語音朗讀"); });
+        els.pairPills.forEach((pill) => pill.addEventListener("click", () => {
+          const [spoken, target] = pill.dataset.pair.split(":");
+          setLanguagePair(spoken, target);
+        }));
+        els.toggleCantoneseColloquialBtn.addEventListener("click", () => {
+          state.cantoneseColloquial = !state.cantoneseColloquial;
+          updateToggleSwitchUI(els.toggleCantoneseColloquialBtn, els.toggleCantoneseColloquialKnob, state.cantoneseColloquial);
+          showToast(state.cantoneseColloquial ? "已切換為廣東話地道口語模式" : "已切換為繁體書面語模式");
+        });
+        els.toggleAutoSpeakBtn.addEventListener("click", () => {
+          state.autoSpeak = !state.autoSpeak;
+          updateToggleSwitchUI(els.toggleAutoSpeakBtn, els.toggleAutoSpeakKnob, state.autoSpeak);
+          showToast(state.autoSpeak ? "已開啟自動語音朗讀" : "已關閉自動語音朗讀");
+        });
+
         els.copyAllTranscriptBtn.addEventListener("click", copyAllTranscriptText);
         els.clearTranscriptBtn.addEventListener("click", handleClearTranscript);
+        els.copyLocalServerCmdBtn.addEventListener("click", () => {
+          copyTextToClipboard("python3 -m http.server 8000");
+          showToast("已複製指令！在檔案資料夾打開終端機貼上執行，再用瀏覽器開 http://localhost:8000");
+        });
         els.dismissFallbackBtn.addEventListener("click", () => els.micFallbackBanner.classList.add("hidden"));
+        els.flushSpeechNowBtn.addEventListener("click", () => flushBufferedSentence(true));
+        els.dockFlushNowBtn.addEventListener("click", () => flushBufferedSentence(true));
         els.teamsMicBtn.addEventListener("click", toggleMicrophone);
 
         function submitManualInput() {
           const text = els.manualTextInput.value.trim();
           if (!text) { els.manualTextInput.focus(); return; }
-          els.manualTextInput.value = ""; commitRecognizedSentence(text);
+          els.manualTextInput.value = "";
+          enqueueTranslationJob(text, state.spokenLang, state.targetLang);
         }
         els.sendTextBtn.addEventListener("click", submitManualInput);
-        els.manualTextInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); submitManualInput(); } });
+        els.manualTextInput.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") { e.preventDefault(); submitManualInput(); }
+        });
         els.samplePhraseBtn.addEventListener("click", () => {
           const samples = SPOKEN_LANGUAGES[state.spokenLang]?.samples || [];
           if (samples.length === 0) return;
-          commitRecognizedSentence(samples[state.sampleCursor % samples.length]); state.sampleCursor += 1;
+          enqueueTranslationJob(samples[state.sampleCursor % samples.length], state.spokenLang, state.targetLang);
+          state.sampleCursor += 1;
         });
         els.transcriptFeedList.addEventListener("click", (e) => {
-          const speakBtn = e.target.closest("[data-speak-text]"), copyBtn = e.target.closest("[data-copy-text]");
+          const speakBtn = e.target.closest("[data-speak-text]");
+          const copyBtn = e.target.closest("[data-copy-text]");
           if (speakBtn) speakText(speakBtn.dataset.speakText, speakBtn.dataset.speakLang);
           if (copyBtn) copyTextToClipboard(copyBtn.dataset.copyText);
         });
-        if ("speechSynthesis" in window) { window.speechSynthesis.getVoices(); window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices(); }
+
+        if ("speechSynthesis" in window) {
+          window.speechSynthesis.getVoices();
+          window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+        }
       }
 
       window.onload = function () {
@@ -3077,6 +3377,11 @@
               state.userApiKey = savedKey;
               els.popoverApiKeyInput.value = savedKey;
             }
+            const savedPause = localStorage.getItem(STORAGE_PAUSE_MODE);
+            if (savedPause !== null) {
+              const parsedPause = parseInt(savedPause, 10);
+              if (!Number.isNaN(parsedPause)) state.pauseModeMs = parsedPause;
+            }
           } catch (_) {}
 
           const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -3084,12 +3389,20 @@
           if (!state.speechSupported) {
             els.micFallbackText.textContent = "此瀏覽器暫不支援語音識別，請使用 Chrome / Edge 或直接使用下方輸入框與「試講一句」。";
             els.micFallbackBanner.classList.remove("hidden");
-          } else if (window.location.protocol === "file:") {
-            els.micFallbackText.textContent = "提示：目前以本機檔案 (file://) 開啟，若瀏覽器多次要求麥克風權限，建議透過 localhost 或 HTTPS 開啟以永久記住權限。";
+          } else if (IS_FILE_PROTOCOL) {
+            els.micFallbackText.textContent = "偵測到以本機檔案 (file://) 開啟：Chrome 無法為「這個檔案」永久記住麥克風權限。改用 http://localhost:8000 開啟即可只確認一次！";
+            els.copyLocalServerCmdBtn.classList.remove("hidden");
             els.micFallbackBanner.classList.remove("hidden");
           }
-          bindEvents(); initOverlayDrag(); updatePopupButtonVisualState(); syncLanguageUI(); renderTranscriptFeed(); syncIPadSystemChromeColor();
-        } catch (_) { showToast("初始化時發生錯誤，請重新整理頁面"); }
+          bindEvents();
+          initOverlayDrag();
+          updatePopupButtonVisualState();
+          syncLanguageUI();
+          renderTranscriptFeed();
+          syncIPadSystemChromeColor();
+        } catch (_) {
+          showToast("初始化時發生錯誤，請重新整理頁面");
+        }
       };
     })();
   </script>
