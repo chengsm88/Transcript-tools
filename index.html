@@ -2,7 +2,10 @@
 <html lang="zh-HK">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" id="themeColorMeta" content="#F5F5F5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>即時多國語言會議翻譯 | Live Transcript & Translation</title>
 
   <!-- Google Fonts: Inter & Noto Sans TC for crisp Fluent UI typography -->
@@ -174,6 +177,95 @@
     #floatingOverlayCard.text-only-mode.text-only-light #overlayFeedBody {
       text-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
     }
+
+    /* ===================================================================== */
+    /* iPad-ONLY DISPLAY OPTIMIZATIONS (ZERO IMPACT ON DESKTOP LAYOUT)       */
+    /* ===================================================================== */
+    html.is-ipad,
+    html.is-ipad body {
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
+      min-height: 100dvh;
+    }
+
+    /* Remove backdrop blur on iPad to prevent WebKit low-res layer blurring */
+    html.is-ipad #summaryModalBackdrop,
+    html.is-ipad #floatingOverlayCard,
+    html.is-ipad #overlayDragHandle {
+      -webkit-backdrop-filter: none !important;
+      backdrop-filter: none !important;
+    }
+
+    /* Fit main workspace cleanly within iPad dynamic viewport + safe area */
+    html.is-ipad #mainWorkspaceShell {
+      max-width: 100%;
+      padding-top: max(env(safe-area-inset-top, 0px), 8px);
+      padding-bottom: max(env(safe-area-inset-bottom, 0px), 8px);
+      padding-left: max(env(safe-area-inset-left, 0px), 10px);
+      padding-right: max(env(safe-area-inset-right, 0px), 10px);
+    }
+
+    html.is-ipad #mainTranscriptCard {
+      min-height: calc(100dvh - max(env(safe-area-inset-top, 0px), 8px) - max(env(safe-area-inset-bottom, 0px), 8px));
+      max-height: calc(100dvh - max(env(safe-area-inset-top, 0px), 8px) - max(env(safe-area-inset-bottom, 0px), 8px));
+    }
+
+    /* Keep floating overlay sharp & properly bounded on iPad */
+    html.is-ipad #floatingOverlayCard {
+      resize: none;
+      max-width: calc(100vw - 1.5rem);
+      max-height: calc(100dvh - 2rem);
+      will-change: auto;
+    }
+
+    html.is-ipad #floatingOverlayCard #overlayFeedBody {
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* Fullscreen overlay on iPad: use 100dvh and clear iPadOS status bar / Safari top edge */
+    html.is-ipad #floatingOverlayCard.overlay-fullscreen {
+      height: 100dvh !important;
+      max-height: 100dvh !important;
+      padding-top: max(env(safe-area-inset-top, 0px), 28px) !important;
+      padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+      padding-left: env(safe-area-inset-left, 0px) !important;
+      padding-right: env(safe-area-inset-right, 0px) !important;
+    }
+
+    /* Text-only mode on iPad: crisp non-overlapping toolbar below status bar (tap stage to toggle) */
+    html.is-ipad #floatingOverlayCard.text-only-mode #overlayDragHandle {
+      position: relative;
+      top: auto;
+      left: auto;
+      right: auto;
+      width: 100%;
+      border-radius: 0;
+      opacity: 1;
+      pointer-events: auto;
+      padding: 10px 14px;
+      cursor: default;
+    }
+
+    /* When user taps the iPad fullscreen stage to hide controls for pure subtitle view */
+    html.is-ipad #floatingOverlayCard.text-only-mode.ipad-controls-hidden #overlayDragHandle {
+      display: none !important;
+    }
+
+    /* Keep floating close button neatly below iPad status bar when controls are hidden */
+    html.is-ipad #floatingOverlayCard.text-only-mode #overlayStageCloseBtn {
+      top: calc(max(env(safe-area-inset-top, 0px), 28px) + 10px) !important;
+      right: calc(env(safe-area-inset-right, 0px) + 14px) !important;
+    }
+
+    html.is-ipad #floatingOverlayCard.text-only-mode:not(.ipad-controls-hidden) #overlayStageCloseBtn {
+      display: none !important;
+    }
+
+    /* Show inline close button inside the crisp toolbar on iPad */
+    html.is-ipad #floatingOverlayCard.text-only-mode #overlayCloseBtn {
+      display: inline-flex !important;
+    }
   </style>
 </head>
 <body class="bg-teams-canvas text-teams-text min-h-screen flex flex-col selection:bg-teams-primary/20 selection:text-teams-primary">
@@ -182,10 +274,10 @@
   <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-[70] flex flex-col items-center gap-2 max-w-[92vw] pointer-events-none"></div>
 
   <!-- Main Centered Teams Transcript Workspace -->
-  <div class="flex-1 w-full max-w-4xl mx-auto px-2 sm:px-6 py-2 sm:py-5 flex flex-col">
+  <div id="mainWorkspaceShell" class="flex-1 w-full max-w-4xl mx-auto px-2 sm:px-6 py-2 sm:py-5 flex flex-col">
 
     <!-- Primary White Teams Transcript Card (#FFFFFF) -->
-    <div class="relative flex-1 bg-teams-surface rounded-xl sm:rounded-2xl border border-teams-border fluent-panel flex flex-col overflow-hidden min-h-[calc(100vh-1rem)] sm:min-h-[calc(100vh-2.5rem)] max-h-[calc(100vh-1rem)] sm:max-h-[calc(100vh-2.5rem)]">
+    <div id="mainTranscriptCard" class="relative flex-1 bg-teams-surface rounded-xl sm:rounded-2xl border border-teams-border fluent-panel flex flex-col overflow-hidden min-h-[calc(100vh-1rem)] sm:min-h-[calc(100vh-2.5rem)] max-h-[calc(100vh-1rem)] sm:max-h-[calc(100vh-2.5rem)]">
 
       <!-- =================================================================== -->
       <!-- 1. MINIMALIST TEAMS TRANSCRIPT HEADER                               -->
@@ -910,7 +1002,7 @@
       class="hidden fixed top-3 right-3 z-20 w-8 h-8 rounded-lg border border-[#D4AF37]/65 bg-black/30 hover:bg-black/60 text-white/85 hover:text-white flex items-center justify-center text-sm transition"
     >✕</button>
 
-    <!-- Draggable Overlay Top Bar (Auto-hides in Text-only mode until hover) -->
+    <!-- Draggable Overlay Top Bar (Auto-hides in Text-only mode on desktop; always crisp on iPad with tap-to-hide) -->
     <div
       id="overlayDragHandle"
       class="flex items-center justify-between gap-1.5 px-3 py-2 bg-[#26262C] border-b border-white/10 cursor-move shrink-0 flex-wrap"
@@ -961,6 +1053,19 @@
       const defaultApiKey = "";
       const GEMINI_MODEL = "gemini-2.5-flash";
       const STORAGE_API_KEY = "teams_translate_gemini_key";
+
+      // Detect iPad (including iPadOS 13+ desktop-class Safari UA) without affecting Desktop
+      function detectIsIPad() {
+        const ua = navigator.userAgent || "";
+        const isLegacyIPad = /iPad/i.test(ua);
+        const isModernIPad = /Macintosh/i.test(ua) && navigator.maxTouchPoints > 1;
+        return isLegacyIPad || isModernIPad;
+      }
+
+      const IS_IPAD = detectIsIPad();
+      if (IS_IPAD) {
+        document.documentElement.classList.add("is-ipad");
+      }
 
       const SPOKEN_LANGUAGES = {
         "auto": { shortName: "Auto", engineLabel: "自動偵測 (Auto)", fullName: "Auto-detected language (Cantonese, Mandarin Chinese, English, Japanese, Korean, French, German, or Spanish)", canonicalTarget: "auto", otherTargets: ["yue", "en"], gtxSl: "auto", samples: ["Good morning everyone, let's start today's international sync meeting.", "唔該幫手睇下聽日下晝個會議議程有冇需要再改。", "本日の会議の資料を共有いたしますので、ご確認ください。"] },
@@ -1017,6 +1122,7 @@
         textOnlyFontSize: 28,
         textOnlyMaxSentences: 3,     // Clamped between 3 and 6
         textOnlyFullscreen: false,
+        ipadControlsHidden: false,
         entries: [],
         lastGeneratedSummary: "",
         lastSummaryEntryCount: -1,
@@ -1025,6 +1131,7 @@
       };
 
       const els = {
+        themeColorMeta: document.getElementById("themeColorMeta"),
         toastContainer: document.getElementById("toastContainer"),
         headerPairPill: document.getElementById("headerPairPill"),
         liveStatusPill: document.getElementById("liveStatusPill"),
@@ -1118,6 +1225,22 @@
         overlayCenterStageWrapper: document.getElementById("overlayCenterStageWrapper"),
         overlaySentencesList: document.getElementById("overlaySentencesList")
       };
+
+      // Sync iPad Safari status bar & top chrome color so there is NEVER a white blur glare over dark fullscreen
+      function syncIPadSystemChromeColor() {
+        if (!IS_IPAD) return;
+        let bgColor = "#F5F5F5";
+        if (state.popupMode === "overlay" && state.popupVariant === "text-only" && state.textOnlyFullscreen) {
+          if (state.textOnlyTheme === "light") bgColor = "#FFFFFF";
+          else if (state.textOnlyTheme === "black") bgColor = "#000000";
+          else bgColor = "#19231E";
+        }
+        if (els.themeColorMeta) {
+          els.themeColorMeta.setAttribute("content", bgColor);
+        }
+        document.documentElement.style.backgroundColor = bgColor;
+        document.body.style.backgroundColor = bgColor;
+      }
 
       function getEffectiveApiKey() {
         return (state.userApiKey || defaultApiKey || "").trim();
@@ -2203,6 +2326,8 @@
 
       async function setOverlayFullscreen(enable) {
         state.textOnlyFullscreen = Boolean(enable);
+        state.ipadControlsHidden = false;
+        els.floatingOverlayCard.classList.remove("ipad-controls-hidden");
         els.floatingOverlayCard.classList.toggle("overlay-fullscreen", state.textOnlyFullscreen);
         if (state.textOnlyFullscreen) {
           try {
@@ -2217,6 +2342,7 @@
             }
           } catch (_) {}
         }
+        syncIPadSystemChromeColor();
         updatePopupButtonVisualState();
         syncPopupView();
       }
@@ -2231,9 +2357,11 @@
         state.popupWindowRef = null;
         state.popupMode = "none";
         state.textOnlyFullscreen = false;
+        state.ipadControlsHidden = false;
         els.floatingOverlayCard.classList.add("hidden");
-        els.floatingOverlayCard.classList.remove("flex", "text-only-mode", "overlay-fullscreen", "text-only-dark", "text-only-light");
+        els.floatingOverlayCard.classList.remove("flex", "text-only-mode", "overlay-fullscreen", "text-only-dark", "text-only-light", "ipad-controls-hidden");
         els.overlayStageCloseBtn.classList.add("hidden");
+        syncIPadSystemChromeColor();
         updatePopupButtonVisualState();
       }
 
@@ -2246,10 +2374,12 @@
         state.popupMode = "overlay";
         state.popupWindowRef = null;
 
-        els.floatingOverlayCard.classList.remove("hidden");
+        els.floatingOverlayCard.classList.remove("hidden", "ipad-controls-hidden");
         els.floatingOverlayCard.classList.add("flex", "text-only-mode");
         await setOverlayFullscreen(true);
-        showToast(`已開啟 Text-only 全螢幕顯示（顯示最新 ${state.textOnlyMaxSentences} 句翻譯）`);
+        showToast(IS_IPAD
+          ? `已開啟 Text-only 全螢幕（點擊畫面中央可隱藏／顯示工具列）`
+          : `已開啟 Text-only 全螢幕顯示（顯示最新 ${state.textOnlyMaxSentences} 句翻譯）`);
       }
 
       async function openPopupMode(variant = "standard") {
@@ -2265,46 +2395,52 @@
 
         state.popupVariant = variant;
         state.textOnlyFullscreen = false;
+        state.ipadControlsHidden = false;
         const isTextOnly = variant === "text-only";
         const htmlContent = isTextOnly ? buildTextOnlyPopupHTML() : buildExternalPopupHTML();
         const winWidth = isTextOnly ? 640 : 480;
         const winHeight = isTextOnly ? 260 : 300;
 
-        if ("documentPictureInPicture" in window) {
+        // On Desktop: keep original PiP -> window.open -> built-in overlay order
+        // On iPad: use crisp built-in overlay directly so Safari never spawns a separate tab that interrupts mic
+        if (!IS_IPAD) {
+          if ("documentPictureInPicture" in window) {
+            try {
+              const pipWin = await window.documentPictureInPicture.requestWindow({ width: winWidth, height: winHeight });
+              pipWin.document.open(); pipWin.document.write(htmlContent); pipWin.document.close();
+              state.popupMode = "pip"; state.popupWindowRef = pipWin;
+              wireExternalPopupEvents(pipWin, variant);
+              updatePopupButtonVisualState(); syncPopupView();
+              pipWin.addEventListener("pagehide", () => { state.popupWindowRef = null; state.popupMode = "none"; state.textOnlyFullscreen = false; updatePopupButtonVisualState(); });
+              showToast(isTextOnly ? `已開啟 Text-only popup（顯示 ${state.textOnlyMaxSentences} 句，雙擊可切換全螢幕）` : "已開啟置頂 Pop-up 懸浮翻譯視窗");
+              return;
+            } catch (_) {}
+          }
+
           try {
-            const pipWin = await window.documentPictureInPicture.requestWindow({ width: winWidth, height: winHeight });
-            pipWin.document.open(); pipWin.document.write(htmlContent); pipWin.document.close();
-            state.popupMode = "pip"; state.popupWindowRef = pipWin;
-            wireExternalPopupEvents(pipWin, variant);
-            updatePopupButtonVisualState(); syncPopupView();
-            pipWin.addEventListener("pagehide", () => { state.popupWindowRef = null; state.popupMode = "none"; state.textOnlyFullscreen = false; updatePopupButtonVisualState(); });
-            showToast(isTextOnly ? `已開啟 Text-only popup（顯示 ${state.textOnlyMaxSentences} 句，雙擊可切換全螢幕）` : "已開啟置頂 Pop-up 懸浮翻譯視窗");
-            return;
+            const winName = isTextOnly ? "LiveTranslateTextOnlyPopup" : "LiveTranslatePopup";
+            const popupWin = window.open("", winName, `popup=yes,width=${winWidth},height=${winHeight},resizable=yes,scrollbars=yes`);
+            if (popupWin && !popupWin.closed) {
+              popupWin.document.open(); popupWin.document.write(htmlContent); popupWin.document.close();
+              state.popupMode = "window"; state.popupWindowRef = popupWin;
+              wireExternalPopupEvents(popupWin, variant);
+              updatePopupButtonVisualState(); syncPopupView();
+              popupWin.addEventListener("beforeunload", () => { state.popupWindowRef = null; state.popupMode = "none"; state.textOnlyFullscreen = false; updatePopupButtonVisualState(); });
+              showToast(isTextOnly ? `已開啟 Text-only popup（顯示 ${state.textOnlyMaxSentences} 句，雙擊可切換全螢幕）` : "已開啟獨立 Pop-up 翻譯視窗");
+              return;
+            }
           } catch (_) {}
         }
 
-        try {
-          const winName = isTextOnly ? "LiveTranslateTextOnlyPopup" : "LiveTranslatePopup";
-          const popupWin = window.open("", winName, `popup=yes,width=${winWidth},height=${winHeight},resizable=yes,scrollbars=yes`);
-          if (popupWin && !popupWin.closed) {
-            popupWin.document.open(); popupWin.document.write(htmlContent); popupWin.document.close();
-            state.popupMode = "window"; state.popupWindowRef = popupWin;
-            wireExternalPopupEvents(popupWin, variant);
-            updatePopupButtonVisualState(); syncPopupView();
-            popupWin.addEventListener("beforeunload", () => { state.popupWindowRef = null; state.popupMode = "none"; state.textOnlyFullscreen = false; updatePopupButtonVisualState(); });
-            showToast(isTextOnly ? `已開啟 Text-only popup（顯示 ${state.textOnlyMaxSentences} 句，雙擊可切換全螢幕）` : "已開啟獨立 Pop-up 翻譯視窗");
-            return;
-          }
-        } catch (_) {}
-
         state.popupMode = "overlay";
         state.popupWindowRef = null;
-        els.floatingOverlayCard.classList.remove("hidden", "overlay-fullscreen");
+        els.floatingOverlayCard.classList.remove("hidden", "overlay-fullscreen", "ipad-controls-hidden");
         els.floatingOverlayCard.classList.add("flex");
         els.floatingOverlayCard.classList.toggle("text-only-mode", isTextOnly);
+        syncIPadSystemChromeColor();
         updatePopupButtonVisualState();
         syncPopupView();
-        showToast(isTextOnly ? `已開啟內建 Text-only 懸浮字幕（顯示 ${state.textOnlyMaxSentences} 句）` : "已開啟內建可拖曳懸浮翻譯視窗");
+        showToast(isTextOnly ? `已開啟 Text-only 懸浮字幕（顯示 ${state.textOnlyMaxSentences} 句）` : "已開啟內建可拖曳懸浮翻譯視窗");
       }
 
       function syncPopupView() {
@@ -2317,7 +2453,7 @@
           ? getTextOnlyVisibleSlices()
           : { maxCount: 12, recentEntries: state.entries.slice(-12) };
 
-        // 1. External PiP or Browser Popup Window
+        // 1. External PiP or Browser Popup Window (Desktop)
         if ((state.popupMode === "pip" || state.popupMode === "window") && state.popupWindowRef) {
           if (state.popupWindowRef.closed) { state.popupWindowRef = null; state.popupMode = "none"; state.textOnlyFullscreen = false; updatePopupButtonVisualState(); return; }
           const doc = state.popupWindowRef.document;
@@ -2418,19 +2554,21 @@
             if (state.textOnlyTheme === "light") {
               els.floatingOverlayCard.classList.add("bg-white", "text-teams-text", "border-teams-border", "text-only-light");
               els.overlayDragHandle.classList.remove("bg-[#26262C]", "border-white/10");
-              els.overlayDragHandle.classList.add("bg-[#F5F5F5]/95", "border-teams-border");
+              els.overlayDragHandle.classList.add("bg-[#F5F5F5]", "border-teams-border");
               els.overlayStageCloseBtn.className = "fixed top-3 right-3 z-20 w-8 h-8 rounded-lg border border-[#A08228]/55 bg-black/5 hover:bg-black/15 text-teams-text flex items-center justify-center text-sm transition";
             } else if (state.textOnlyTheme === "black") {
               els.floatingOverlayCard.classList.add("bg-black", "text-white", "border-[#3B3B45]", "text-only-dark");
-              els.overlayDragHandle.classList.remove("bg-[#F5F5F5]/95", "border-teams-border");
+              els.overlayDragHandle.classList.remove("bg-[#F5F5F5]", "border-teams-border");
               els.overlayDragHandle.classList.add("bg-[#26262C]", "border-white/10");
               els.overlayStageCloseBtn.className = "fixed top-3 right-3 z-20 w-8 h-8 rounded-lg border border-[#D4AF37]/65 bg-black/30 hover:bg-black/60 text-white/85 hover:text-white flex items-center justify-center text-sm transition";
             } else {
               els.floatingOverlayCard.classList.add("bg-[#19231E]", "text-white", "border-[#3B3B45]", "text-only-dark");
-              els.overlayDragHandle.classList.remove("bg-[#F5F5F5]/95", "border-teams-border");
+              els.overlayDragHandle.classList.remove("bg-[#F5F5F5]", "border-teams-border");
               els.overlayDragHandle.classList.add("bg-[#26262C]", "border-white/10");
               els.overlayStageCloseBtn.className = "fixed top-3 right-3 z-20 w-8 h-8 rounded-lg border border-[#D4AF37]/65 bg-black/25 hover:bg-black/55 text-white/85 hover:text-white flex items-center justify-center text-sm transition";
             }
+
+            syncIPadSystemChromeColor();
 
             const hasContent = recentEntries.length > 0;
             els.overlayEmptyHint.textContent = "Waiting for translation...";
@@ -2458,7 +2596,7 @@
           if (state.popupDarkTheme) {
             els.floatingOverlayCard.classList.remove("bg-white", "text-teams-text", "border-teams-border");
             els.floatingOverlayCard.classList.add("bg-[#1B1B1F]", "text-white", "border-[#3B3B45]");
-            els.overlayDragHandle.classList.remove("bg-[#F5F5F5]", "bg-[#F5F5F5]/95", "border-teams-border");
+            els.overlayDragHandle.classList.remove("bg-[#F5F5F5]", "border-teams-border");
             els.overlayDragHandle.classList.add("bg-[#26262C]", "border-white/10");
           } else {
             els.floatingOverlayCard.classList.remove("bg-[#1B1B1F]", "text-white", "border-[#3B3B45]");
@@ -2486,13 +2624,16 @@
         let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
         function startDrag(clientX, clientY, target) {
           if (target.closest("button") || state.textOnlyFullscreen) return;
-          dragging = true; const rect = els.floatingOverlayCard.getBoundingClientRect(); startX = clientX; startY = clientY; origLeft = rect.left; origTop = rect.top;
+          dragging = true; const rect = els.floatingOverlayCard.getBoundingClientRect(); startX = clientX; startY = clientY; origLeft = Math.round(rect.left); origTop = Math.round(rect.top);
           els.floatingOverlayCard.style.right = "auto"; els.floatingOverlayCard.style.bottom = "auto"; els.floatingOverlayCard.style.left = `${origLeft}px`; els.floatingOverlayCard.style.top = `${origTop}px`;
         }
         function moveDrag(clientX, clientY) {
           if (!dragging || state.textOnlyFullscreen) return;
           const maxLeft = Math.max(0, window.innerWidth - els.floatingOverlayCard.offsetWidth), maxTop = Math.max(0, window.innerHeight - els.floatingOverlayCard.offsetHeight);
-          els.floatingOverlayCard.style.left = `${Math.min(Math.max(0, origLeft + clientX - startX), maxLeft)}px`; els.floatingOverlayCard.style.top = `${Math.min(Math.max(0, origTop + clientY - startY), maxTop)}px`;
+          const nextLeft = Math.round(Math.min(Math.max(0, origLeft + clientX - startX), maxLeft));
+          const nextTop = Math.round(Math.min(Math.max(0, origTop + clientY - startY), maxTop));
+          els.floatingOverlayCard.style.left = `${nextLeft}px`;
+          els.floatingOverlayCard.style.top = `${nextTop}px`;
         }
         function endDrag() { dragging = false; }
         els.overlayDragHandle.addEventListener("mousedown", (e) => startDrag(e.clientX, e.clientY, e.target));
@@ -2776,6 +2917,7 @@
           if (!document.fullscreenElement && state.popupMode === "overlay" && state.textOnlyFullscreen) {
             state.textOnlyFullscreen = false;
             els.floatingOverlayCard.classList.remove("overlay-fullscreen");
+            syncIPadSystemChromeColor();
             updatePopupButtonVisualState();
             syncPopupView();
           }
@@ -2864,8 +3006,15 @@
           setOverlayFullscreen(!state.textOnlyFullscreen);
         });
         els.overlayFeedBody.addEventListener("dblclick", () => {
-          if (state.popupMode === "overlay" && state.popupVariant === "text-only") {
+          if (!IS_IPAD && state.popupMode === "overlay" && state.popupVariant === "text-only") {
             setOverlayFullscreen(!state.textOnlyFullscreen);
+          }
+        });
+        // On iPad: single tap on Text-only stage cleanly toggles the top toolbar without hover blur
+        els.overlayFeedBody.addEventListener("click", () => {
+          if (IS_IPAD && state.popupMode === "overlay" && state.popupVariant === "text-only") {
+            state.ipadControlsHidden = !state.ipadControlsHidden;
+            els.floatingOverlayCard.classList.toggle("ipad-controls-hidden", state.ipadControlsHidden);
           }
         });
         els.overlayStageCloseBtn.addEventListener("click", () => {
@@ -2939,7 +3088,7 @@
             els.micFallbackText.textContent = "提示：目前以本機檔案 (file://) 開啟，若瀏覽器多次要求麥克風權限，建議透過 localhost 或 HTTPS 開啟以永久記住權限。";
             els.micFallbackBanner.classList.remove("hidden");
           }
-          bindEvents(); initOverlayDrag(); updatePopupButtonVisualState(); syncLanguageUI(); renderTranscriptFeed();
+          bindEvents(); initOverlayDrag(); updatePopupButtonVisualState(); syncLanguageUI(); renderTranscriptFeed(); syncIPadSystemChromeColor();
         } catch (_) { showToast("初始化時發生錯誤，請重新整理頁面"); }
       };
     })();
