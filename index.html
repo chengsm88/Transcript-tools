@@ -1154,9 +1154,14 @@
         recognitionSessionId: 0,
         sessionStarted: false,
         sessionStartTime: 0,
+        lastSpeechActivityAt: 0,
         lastRecognitionError: "",
-        consecutiveFastEnds: 0,
-        restartBackoffMs: 200,
+        restartBackoffMs: 180,
+        consecutiveStartFailures: 0,
+        startWatchdogTimer: null,     // Detects hung/zombie recognition.start() calls
+        keepAliveInterval: null,      // Periodically ensures recognition stays alive while recording
+        wakeLockSentinel: null,       // Prevents screen sleep during long meetings
+        bufferVersion: 0,             // Decoupled from recognitionSessionId so restarts NEVER drop buffered sentences
         pendingFinalBuffer: "",       // Collects finalized fragments into a full sentence
         interimBuffer: "",            // Collects active spoken words before pause
         activeCommittedSet: null,     // Tracks already-flushed segment indices in current recognition session
@@ -1393,9 +1398,8 @@
         clearSpeechBuffers();
         syncLanguageUI();
         if (spokenChanged && state.isRecording) {
-          teardownRecognition();
-          clearTimeout(state.restartTimer);
-          state.restartTimer = setTimeout(() => { if (state.isRecording) createAndStartRecognition(true); }, 180);
+          teardownRecognition(false);
+          scheduleSafeRestart(180, true);
           showToast(`已切換語音辨識：${SPOKEN_LANGUAGES[newSpoken].engineLabel}`);
         }
       }
@@ -1485,7 +1489,7 @@
 
       function renderTranscriptFeed() {
         if (state.entries.length === 0) {
-          els.transcriptFeedList.innerHTML = `<div class="py-14 sm:py-20 px-4 text-center space-y-3"><div class="w-12 h-12 mx-auto rounded-full bg-teams-primaryLight text-teams-primary flex items-center justify-center"><svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" /></svg></div><p class="text-[15px] font-semibold text-teams-text">按「開始說話」講完完整句子停頓 2 秒後，將一次過顯示翻譯</p><p class="text-xs text-teams-muted">不逐字翻譯、不顯示原文，支援「立即翻譯」或於右上角 ⚙ 調整為手動停止才翻譯</p></div>`;
+          els.transcriptFeedList.innerHTML = `<div class="py-14 sm:py-20 px-4 text-center space-y-3"><div class="w-12 h-12 mx-auto rounded-full bg-teams-primaryLight text-teams-primary flex items-center justify-center"><svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" /></svg></div><p class="text-[15px] font-semibold text-teams-text">按「開始說話」講完完整句子停頓 2 秒後，將一次過顯示翻譯</p><p class="text-xs text-teams-muted">開啟後會自動持續聆聽不中斷（支援自動續聽重連與防休眠），直至你手動按「停止說話」</p></div>`;
           syncPopupView();
           return;
         }
@@ -1747,6 +1751,9 @@
 
       function flushBufferedSentence(forceImmediate = false) {
         clearTimeout(state.silenceCommitTimer);
+        state.silenceCommitTimer = null;
+        state.bufferVersion += 1;
+
         const combined = joinSpeechParts(state.pendingFinalBuffer, state.interimBuffer).trim();
 
         // Mark currently flushed interim segments as committed so they don't duplicate when finalizing later
@@ -1766,8 +1773,9 @@
         }
       }
 
-      function scheduleSentenceFlush(sessionId) {
+      function scheduleSentenceFlush() {
         clearTimeout(state.silenceCommitTimer);
+        state.silenceCommitTimer = null;
         const combined = joinSpeechParts(state.pendingFinalBuffer, state.interimBuffer).trim();
         if (!combined) return;
 
@@ -1780,9 +1788,10 @@
           return;
         }
 
-        // Wait exact configured pause duration (Default: 2000ms = 2 seconds)
+        // Bind to bufferVersion (NOT recognitionSessionId) so seamless mic auto-restarts NEVER drop pending sentences
+        const scheduledVersion = ++state.bufferVersion;
         state.silenceCommitTimer = setTimeout(() => {
-          if (sessionId !== state.recognitionSessionId) return;
+          if (scheduledVersion !== state.bufferVersion) return;
           flushBufferedSentence(false);
         }, state.pauseModeMs);
       }
@@ -2787,10 +2796,37 @@
       }
 
       // =====================================================================
-      // SPEECH RECOGNITION ENGINE (REUSE INSTANCE + FILE:// GUARD + FULL SENTENCE)
+      // SCREEN WAKE LOCK (PREVENT SLEEP / MIC CUTOFF DURING MEETINGS)
+      // =====================================================================
+      async function acquireWakeLock() {
+        try {
+          if ("wakeLock" in navigator && !state.wakeLockSentinel) {
+            state.wakeLockSentinel = await navigator.wakeLock.request("screen");
+            state.wakeLockSentinel.addEventListener("release", () => {
+              state.wakeLockSentinel = null;
+            });
+          }
+        } catch (_) {}
+      }
+
+      async function releaseWakeLock() {
+        try {
+          if (state.wakeLockSentinel) {
+            await state.wakeLockSentinel.release();
+            state.wakeLockSentinel = null;
+          }
+        } catch (_) {
+          state.wakeLockSentinel = null;
+        }
+      }
+
+      // =====================================================================
+      // CONTINUOUS SPEECH RECOGNITION ENGINE (AUTO-RECONNECT + WATCHDOG)
       // =====================================================================
       function clearSpeechBuffers() {
         clearTimeout(state.silenceCommitTimer);
+        state.silenceCommitTimer = null;
+        state.bufferVersion += 1;
         state.pendingFinalBuffer = "";
         state.interimBuffer = "";
         state.activeInterimIndices = [];
@@ -2807,7 +2843,7 @@
         scrollFeedToBottom();
       }
 
-      function updateRecordingVisualState(isRec) {
+      function updateRecordingVisualState(isRec, statusOverride) {
         state.isRecording = isRec;
         if (isRec) {
           els.teamsMicBtn.className = "flex-1 sm:flex-initial inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl text-sm font-semibold text-white bg-teams-danger hover:opacity-95 active:scale-[0.99] shadow-sm transition shrink-0 recording";
@@ -2819,7 +2855,9 @@
           els.dockFlushNowBtn.classList.add("inline-flex");
           els.liveStatusPill.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FDF2F4] text-teams-danger border border-[#F3C6CE] transition-colors";
           els.liveStatusDot.className = "w-2 h-2 rounded-full bg-teams-danger animate-pulse";
-          els.liveStatusLabel.textContent = state.pauseModeMs === 0 ? "手動聆聽中" : "持續聆聽中";
+          if (!state.isProcessingQueue) {
+            els.liveStatusLabel.textContent = statusOverride || (state.pauseModeMs === 0 ? "手動聆聽中" : "持續聆聽中");
+          }
         } else {
           els.teamsMicBtn.className = "flex-1 sm:flex-initial inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl text-sm font-semibold text-white bg-teams-primary hover:bg-teams-primaryHover active:scale-[0.99] shadow-sm transition shrink-0";
           els.dockMicIcon.classList.remove("hidden");
@@ -2830,18 +2868,50 @@
           els.dockFlushNowBtn.classList.remove("inline-flex");
           els.liveStatusPill.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#F5F5F5] text-teams-muted border border-teams-border transition-colors";
           els.liveStatusDot.className = "w-2 h-2 rounded-full bg-emerald-500";
-          els.liveStatusLabel.textContent = "就緒";
+          if (!state.isProcessingQueue) {
+            els.liveStatusLabel.textContent = statusOverride || "就緒";
+          }
         }
         syncPopupView();
       }
 
-      function teardownRecognition() {
+      function stopKeepAliveMonitor() {
+        if (state.keepAliveInterval) {
+          clearInterval(state.keepAliveInterval);
+          state.keepAliveInterval = null;
+        }
+      }
+
+      function startKeepAliveMonitor() {
+        stopKeepAliveMonitor();
+        // Periodically verify recognition has not silently stalled while recording is enabled
+        state.keepAliveInterval = setInterval(() => {
+          if (!state.isRecording) {
+            stopKeepAliveMonitor();
+            return;
+          }
+          // If neither actively listening nor waiting for a scheduled restart, revive immediately
+          if (!state.sessionStarted && !state.restartTimer && !state.startWatchdogTimer) {
+            scheduleSafeRestart(200, true);
+          }
+        }, 4000);
+      }
+
+      function teardownRecognition(preserveBuffers = false) {
         state.recognitionSessionId += 1;
         state.sessionStarted = false;
         state.activeCommittedSet = null;
         state.activeInterimIndices = [];
-        clearTimeout(state.silenceCommitTimer);
+        clearTimeout(state.startWatchdogTimer);
+        state.startWatchdogTimer = null;
         clearTimeout(state.restartTimer);
+        state.restartTimer = null;
+
+        if (!preserveBuffers) {
+          clearTimeout(state.silenceCommitTimer);
+          state.silenceCommitTimer = null;
+        }
+
         if (state.recognition) {
           const oldRec = state.recognition;
           state.recognition = null;
@@ -2856,11 +2926,34 @@
         }
       }
 
-      function createAndStartRecognition(isAutoRestart = false) {
+      function scheduleSafeRestart(delayMs, forceFreshInstance = false) {
+        clearTimeout(state.restartTimer);
+        state.restartTimer = null;
+        if (!state.isRecording) return;
+
+        const safeDelay = Math.max(120, Math.min(2500, delayMs || state.restartBackoffMs));
+        state.restartTimer = setTimeout(() => {
+          state.restartTimer = null;
+          if (state.isRecording) {
+            createAndStartRecognition(true, forceFreshInstance);
+          }
+        }, safeDelay);
+      }
+
+      function ensureRecognitionAlive() {
+        if (!state.isRecording) return;
+        if (!state.sessionStarted && !state.restartTimer) {
+          scheduleSafeRestart(220, true);
+        }
+      }
+
+      function createAndStartRecognition(isAutoRestart = false, forceFreshInstance = false) {
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SpeechRecognition) {
           state.speechSupported = false;
           state.isRecording = false;
+          stopKeepAliveMonitor();
+          releaseWakeLock();
           updateRecordingVisualState(false);
           els.micFallbackText.textContent = "此瀏覽器暫不支援語音識別，請使用 Chrome / Edge 或直接使用下方輸入框與「試講一句」。";
           els.micFallbackBanner.classList.remove("hidden");
@@ -2868,12 +2961,24 @@
         }
         state.speechSupported = true;
         clearTimeout(state.restartTimer);
+        state.restartTimer = null;
+        clearTimeout(state.startWatchdogTimer);
+        state.startWatchdogTimer = null;
 
         const activeLang = state.spokenLang;
-        // Reuse existing SpeechRecognition instance when language is unchanged to avoid redundant permission prompts
-        const canReuseInstance = Boolean(state.recognition && state.recognitionLang === activeLang);
-        if (!canReuseInstance) {
-          teardownRecognition();
+
+        // Always use a fresh instance on HTTPS/localhost/iPad/Safari or after errors to avoid InvalidStateError & zombie hangs.
+        // Only try reusing cleanly on file:// when there was no error.
+        const shouldReuse = Boolean(
+          IS_FILE_PROTOCOL &&
+          !forceFreshInstance &&
+          !state.lastRecognitionError &&
+          state.recognition &&
+          state.recognitionLang === activeLang
+        );
+
+        if (!shouldReuse) {
+          teardownRecognition(true); // Preserve buffered speech & flush timer across seamless auto-restarts!
         }
 
         const sessionId = ++state.recognitionSessionId;
@@ -2881,12 +2986,12 @@
         state.sessionStartTime = Date.now();
         state.lastRecognitionError = "";
 
-        const recognition = canReuseInstance ? state.recognition : new SpeechRecognition();
+        const recognition = shouldReuse ? state.recognition : new SpeechRecognition();
         const committedSegmentIndices = new Set();
         state.activeCommittedSet = committedSegmentIndices;
         state.activeInterimIndices = [];
 
-        if (!canReuseInstance) {
+        if (!shouldReuse) {
           if (activeLang !== "auto") {
             recognition.lang = activeLang;
           }
@@ -2897,11 +3002,25 @@
           state.recognitionLang = activeLang;
         }
 
+        // Start Watchdog: if neither onstart nor onend fires within 4.5s, abort and recreate cleanly
+        state.startWatchdogTimer = setTimeout(() => {
+          state.startWatchdogTimer = null;
+          if (sessionId !== state.recognitionSessionId || !state.isRecording || state.sessionStarted) return;
+          teardownRecognition(true);
+          state.restartBackoffMs = Math.min(2500, Math.max(400, state.restartBackoffMs * 1.6));
+          updateRecordingVisualState(true, "自動續聽重連中...");
+          scheduleSafeRestart(state.restartBackoffMs, true);
+        }, 4500);
+
         recognition.onstart = () => {
           if (sessionId !== state.recognitionSessionId) return;
+          clearTimeout(state.startWatchdogTimer);
+          state.startWatchdogTimer = null;
           state.sessionStarted = true;
           state.sessionStartTime = Date.now();
-          state.restartBackoffMs = 200;
+          state.lastSpeechActivityAt = Date.now();
+          state.restartBackoffMs = 180;
+          state.consecutiveStartFailures = 0;
           if (state.isRecording) {
             updateRecordingVisualState(true);
           }
@@ -2909,8 +3028,9 @@
 
         recognition.onresult = (event) => {
           if (sessionId !== state.recognitionSessionId) return;
-          state.restartBackoffMs = 200;
-          state.consecutiveFastEnds = 0;
+          state.lastSpeechActivityAt = Date.now();
+          state.restartBackoffMs = 180;
+          state.consecutiveStartFailures = 0;
 
           let newlyFinalized = "";
           let currentInterim = "";
@@ -2936,36 +3056,48 @@
 
           if ((state.pendingFinalBuffer + state.interimBuffer).trim()) {
             showListeningBubble();
-            scheduleSentenceFlush(sessionId);
+            scheduleSentenceFlush();
           }
         };
 
         recognition.onerror = (event) => {
           if (sessionId !== state.recognitionSessionId) return;
-          state.lastRecognitionError = event.error || "";
-          if (event.error === "no-speech" || event.error === "aborted") return;
-          if (event.error === "network") {
-            state.restartBackoffMs = Math.min(2000, state.restartBackoffMs * 2);
-            els.liveStatusLabel.textContent = "網絡不穩，自動重連中...";
+          const errCode = event.error || "";
+          state.lastRecognitionError = errCode;
+
+          // Benign / transient errors: keep state.isRecording = true so onend automatically resumes listening
+          if (errCode === "no-speech" || errCode === "aborted") {
             return;
           }
-          if (event.error === "language-not-supported" || event.error === "not-allowed" || event.error === "service-not-allowed") {
+
+          if (errCode === "network" || errCode === "audio-capture") {
+            state.restartBackoffMs = Math.min(2500, Math.max(450, state.restartBackoffMs * 1.6));
+            updateRecordingVisualState(true, errCode === "network" ? "網絡波動，自動續聽中..." : "音訊裝置重連中...");
+            return;
+          }
+
+          // Fatal permission or unsupported language errors: stop cleanly and notify user
+          if (errCode === "language-not-supported" || errCode === "not-allowed" || errCode === "service-not-allowed") {
             state.isRecording = false;
-            teardownRecognition();
+            stopKeepAliveMonitor();
+            releaseWakeLock();
+            teardownRecognition(false);
             clearSpeechBuffers();
             updateRecordingVisualState(false);
-            els.micFallbackText.textContent = event.error === "language-not-supported"
+            els.micFallbackText.textContent = errCode === "language-not-supported"
               ? `目前瀏覽器不支援 ${SPOKEN_LANGUAGES[activeLang].engineLabel} 語音識別，請改用 Chrome / Edge 或點擊「試講一句」。`
               : "麥克風權限被拒絕或無法存取，請允許麥克風權限或直接使用下方輸入框與「試講一句」。";
             els.micFallbackBanner.classList.remove("hidden");
-            if (event.error !== "language-not-supported") showToast("麥克風權限被拒絕，無法開始錄音");
+            if (errCode !== "language-not-supported") showToast("麥克風權限被拒絕，無法開始錄音");
           }
         };
 
         recognition.onend = () => {
           if (sessionId !== state.recognitionSessionId) return;
+          clearTimeout(state.startWatchdogTimer);
+          state.startWatchdogTimer = null;
 
-          // Preserve any interim words into pendingFinalBuffer so auto-restart never splits a sentence
+          // Preserve any interim words into pendingFinalBuffer so browser auto-restart never loses or splits speech
           if (state.interimBuffer.trim()) {
             state.pendingFinalBuffer = joinSpeechParts(state.pendingFinalBuffer, state.interimBuffer);
             state.interimBuffer = "";
@@ -2976,44 +3108,34 @@
           const runDurationMs = Date.now() - state.sessionStartTime;
           state.sessionStarted = false;
 
-          // Guard 1: If recognition ended before ever starting (e.g., user dismissed prompt), NEVER loop-restart
-          if (!hadStarted) {
-            state.isRecording = false;
-            updateRecordingVisualState(false);
-            return;
-          }
-
-          // Guard 2: On file://, Chrome cannot remember mic permission across restarts.
-          if (IS_FILE_PROTOCOL) {
-            if (state.lastRecognitionError === "no-speech" || runDurationMs < 5000) {
-              state.consecutiveFastEnds += 1;
-            } else {
-              state.consecutiveFastEnds = 0;
-            }
-            if (state.lastRecognitionError === "no-speech" || state.consecutiveFastEnds >= 2) {
-              state.isRecording = false;
-              updateRecordingVisualState(false);
-              if (state.pendingFinalBuffer.trim()) {
-                flushBufferedSentence(false);
-              }
-              els.micFallbackBanner.classList.remove("hidden");
-              showToast("已暫停聆聽以避免本機檔案重複彈出權限視窗（建議改用 localhost 開啟）");
-              return;
-            }
-          }
-
           // Keep listening continuously until the user manually clicks "停止說話"
           if (state.isRecording) {
-            if (state.pendingFinalBuffer.trim()) {
-              scheduleSentenceFlush(sessionId);
+            // Ensure any buffered text gets translated after configured pause (not cancelled by restart!)
+            if (state.pendingFinalBuffer.trim() && !state.silenceCommitTimer) {
+              scheduleSentenceFlush();
             }
-            const delay = state.restartBackoffMs;
-            clearTimeout(state.restartTimer);
-            state.restartTimer = setTimeout(() => {
-              if (state.isRecording) {
-                createAndStartRecognition(true);
+
+            // Compute smart reconnect delay: immediate (~180ms) on normal timeouts, gentle backoff on errors
+            let nextDelay = 180;
+            let needFresh = !IS_FILE_PROTOCOL;
+
+            if (!hadStarted || runDurationMs < 600 || (state.lastRecognitionError && state.lastRecognitionError !== "no-speech")) {
+              state.consecutiveStartFailures += 1;
+              needFresh = true;
+              state.restartBackoffMs = Math.min(2500, Math.max(350, state.restartBackoffMs * 1.5));
+              nextDelay = state.restartBackoffMs;
+
+              // If offline, pause rapid retries until network returns (keepAlive & online event will revive)
+              if (navigator.onLine === false) {
+                nextDelay = 2500;
+                updateRecordingVisualState(true, "等待網絡恢復續聽...");
               }
-            }, delay);
+            } else {
+              state.consecutiveStartFailures = 0;
+              state.restartBackoffMs = 180;
+            }
+
+            scheduleSafeRestart(nextDelay, needFresh);
           } else {
             if (state.pendingFinalBuffer.trim()) {
               flushBufferedSentence(false);
@@ -3025,15 +3147,15 @@
         try {
           recognition.start();
         } catch (_) {
-          if (state.isRecording && isAutoRestart && !IS_FILE_PROTOCOL) {
-            state.restartBackoffMs = Math.min(2000, state.restartBackoffMs * 2);
-            clearTimeout(state.restartTimer);
-            state.restartTimer = setTimeout(() => {
-              if (state.isRecording) createAndStartRecognition(true);
-            }, state.restartBackoffMs);
+          clearTimeout(state.startWatchdogTimer);
+          state.startWatchdogTimer = null;
+          // If start() failed (e.g. InvalidStateError on reused instance), tear down & recreate fresh instance automatically
+          if (state.isRecording) {
+            teardownRecognition(true);
+            state.restartBackoffMs = Math.min(2500, Math.max(350, state.restartBackoffMs * 1.5));
+            scheduleSafeRestart(state.restartBackoffMs, true);
           } else {
-            state.isRecording = false;
-            teardownRecognition();
+            teardownRecognition(false);
             updateRecordingVisualState(false);
             showToast("無法啟動麥克風，請再試一次");
           }
@@ -3050,8 +3172,10 @@
         }
         if (state.isRecording) {
           state.isRecording = false;
+          stopKeepAliveMonitor();
+          releaseWakeLock();
           const pendingText = joinSpeechParts(state.pendingFinalBuffer, state.interimBuffer).trim();
-          teardownRecognition();
+          teardownRecognition(false);
           clearSpeechBuffers();
           updateRecordingVisualState(false);
           if (pendingText) {
@@ -3060,15 +3184,17 @@
           showToast("已停止聆聽");
         } else {
           state.isRecording = true;
-          state.restartBackoffMs = 200;
-          state.consecutiveFastEnds = 0;
+          state.restartBackoffMs = 180;
+          state.consecutiveStartFailures = 0;
+          acquireWakeLock();
+          startKeepAliveMonitor();
           updateRecordingVisualState(true);
-          createAndStartRecognition(false);
+          createAndStartRecognition(false, true);
           if (state.pauseModeMs === 0) {
-            showToast("已開啟手動模式：講完後請按「停止說話」或「立即翻譯」整段翻譯");
+            showToast("已開啟手動模式：會持續聆聽，講完按「停止說話」或「立即翻譯」整段翻譯");
           } else {
             const sec = (state.pauseModeMs / 1000).toFixed(1).replace(/\.0$/, "");
-            showToast(`已開始持續聆聽，停頓 ${sec} 秒或按「立即翻譯」後一次過翻譯`);
+            showToast(`已開始持續聆聽（自動防中斷），停頓 ${sec} 秒或按「立即翻譯」後一次過翻譯`);
           }
         }
       }
@@ -3091,6 +3217,12 @@
               || voices.find((v) => v.lang.toLowerCase().startsWith(langCode.split("-")[0].toLowerCase()));
             if (match) utterance.voice = match;
           }
+          // On iPad/mobile, TTS playback can momentarily interrupt speech recognition; ensure it resumes right after
+          utterance.onend = () => {
+            if (state.isRecording) {
+              setTimeout(() => ensureRecognitionAlive(), 250);
+            }
+          };
           window.speechSynthesis.speak(utterance);
         } catch (_) {
           showToast("語音播放失敗");
@@ -3147,9 +3279,29 @@
       }
 
       // =====================================================================
-      // EVENT BINDINGS
+      // EVENT BINDINGS (INCLUDING AUTO-RESUME LIFECYCLE HOOKS)
       // =====================================================================
       function bindEvents() {
+        // Auto-resume listening & wake lock when returning to tab or when network reconnects
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible" && state.isRecording) {
+            acquireWakeLock();
+            ensureRecognitionAlive();
+          }
+        });
+        window.addEventListener("online", () => {
+          if (state.isRecording) {
+            state.restartBackoffMs = 180;
+            updateRecordingVisualState(true, "網絡已恢復，繼續聆聽...");
+            scheduleSafeRestart(200, true);
+          }
+        });
+        window.addEventListener("focus", () => {
+          if (state.isRecording) {
+            ensureRecognitionAlive();
+          }
+        });
+
         // Meeting Summary Modal Events
         els.summarizeMeetingBtn.addEventListener("click", openSummaryModal);
         els.closeSummaryModalBtn.addEventListener("click", closeSummaryModal);
@@ -3296,7 +3448,7 @@
           updateListeningHintText();
           updateRecordingVisualState(state.isRecording);
           if (state.isRecording && (state.pendingFinalBuffer + state.interimBuffer).trim()) {
-            scheduleSentenceFlush(state.recognitionSessionId);
+            scheduleSentenceFlush();
           }
           showToast(state.pauseModeMs === 0
             ? "已切換為手動模式：按「停止說話」或「立即翻譯」才整段翻譯"
@@ -3390,7 +3542,7 @@
             els.micFallbackText.textContent = "此瀏覽器暫不支援語音識別，請使用 Chrome / Edge 或直接使用下方輸入框與「試講一句」。";
             els.micFallbackBanner.classList.remove("hidden");
           } else if (IS_FILE_PROTOCOL) {
-            els.micFallbackText.textContent = "偵測到以本機檔案 (file://) 開啟：Chrome 無法為「這個檔案」永久記住麥克風權限。改用 http://localhost:8000 開啟即可只確認一次！";
+            els.micFallbackText.textContent = "偵測到以本機檔案 (file://) 開啟：已啟用自動續聽，但 Chrome 可能偶爾再次詢問權限；改用 http://localhost:8000 開啟即可完全免重覆確認！";
             els.copyLocalServerCmdBtn.classList.remove("hidden");
             els.micFallbackBanner.classList.remove("hidden");
           }
