@@ -1164,8 +1164,9 @@
         bufferVersion: 0,             // Decoupled from recognitionSessionId so restarts NEVER drop buffered sentences
         pendingFinalBuffer: "",       // Collects finalized fragments into a full sentence
         interimBuffer: "",            // Collects active spoken words before pause
-        activeCommittedSet: null,     // Tracks already-flushed segment indices in current recognition session
-        activeInterimIndices: [],     // Tracks segment indices currently inside interimBuffer
+        activeCommittedSet: null,     // Tracks finalized segment indices in current recognition session
+        activeFlushedMap: null,       // Tracks flushed interim text per index so continued speech is never dropped
+        activeInterimSnapshots: [],   // Snapshots of active interim segments [{ index, text }]
         silenceCommitTimer: null,
         restartTimer: null,
         lastCommittedText: "",
@@ -1756,10 +1757,12 @@
 
         const combined = joinSpeechParts(state.pendingFinalBuffer, state.interimBuffer).trim();
 
-        // Mark currently flushed interim segments as committed so they don't duplicate when finalizing later
-        if (state.activeCommittedSet && Array.isArray(state.activeInterimIndices)) {
-          state.activeInterimIndices.forEach((idx) => state.activeCommittedSet.add(idx));
-          state.activeInterimIndices = [];
+        // Record flushed interim text per index instead of blacklisting the index, so continued speech in the same slot is never skipped
+        if (state.activeFlushedMap && Array.isArray(state.activeInterimSnapshots)) {
+          state.activeInterimSnapshots.forEach(({ index, text }) => {
+            if (text) state.activeFlushedMap.set(index, text);
+          });
+          state.activeInterimSnapshots = [];
         }
 
         state.pendingFinalBuffer = "";
@@ -2829,7 +2832,7 @@
         state.bufferVersion += 1;
         state.pendingFinalBuffer = "";
         state.interimBuffer = "";
-        state.activeInterimIndices = [];
+        state.activeInterimSnapshots = [];
         els.interimSpeechBubble.classList.add("hidden");
       }
 
@@ -2890,9 +2893,21 @@
             stopKeepAliveMonitor();
             return;
           }
-          // If neither actively listening nor waiting for a scheduled restart, revive immediately
+          // 1. If neither actively listening nor waiting for a scheduled restart, revive immediately
           if (!state.sessionStarted && !state.restartTimer && !state.startWatchdogTimer) {
-            scheduleSafeRestart(200, true);
+            scheduleSafeRestart(IS_IPAD ? 320 : 200, true);
+            return;
+          }
+          // 2. Prevent Chrome/Edge silent zombie freeze after ~45s of total silence (on HTTPS/localhost)
+          const hasBuffered = Boolean((state.pendingFinalBuffer + state.interimBuffer).trim());
+          if (!IS_FILE_PROTOCOL && state.sessionStarted && !hasBuffered && state.lastSpeechActivityAt && (Date.now() - state.lastSpeechActivityAt > 45000)) {
+            state.lastSpeechActivityAt = Date.now();
+            try {
+              if (state.recognition) state.recognition.stop();
+            } catch (_) {
+              teardownRecognition(true);
+              scheduleSafeRestart(IS_IPAD ? 320 : 200, true);
+            }
           }
         }, 4000);
       }
@@ -2901,7 +2916,8 @@
         state.recognitionSessionId += 1;
         state.sessionStarted = false;
         state.activeCommittedSet = null;
-        state.activeInterimIndices = [];
+        state.activeFlushedMap = null;
+        state.activeInterimSnapshots = [];
         clearTimeout(state.startWatchdogTimer);
         state.startWatchdogTimer = null;
         clearTimeout(state.restartTimer);
@@ -2918,6 +2934,8 @@
           state.recognitionLang = null;
           try {
             oldRec.onstart = null;
+            oldRec.onsoundstart = null;
+            oldRec.onspeechstart = null;
             oldRec.onresult = null;
             oldRec.onerror = null;
             oldRec.onend = null;
@@ -2988,8 +3006,10 @@
 
         const recognition = shouldReuse ? state.recognition : new SpeechRecognition();
         const committedSegmentIndices = new Set();
+        const flushedInterimMap = new Map();
         state.activeCommittedSet = committedSegmentIndices;
-        state.activeInterimIndices = [];
+        state.activeFlushedMap = flushedInterimMap;
+        state.activeInterimSnapshots = [];
 
         if (!shouldReuse) {
           if (activeLang !== "auto") {
@@ -3019,31 +3039,60 @@
           state.sessionStarted = true;
           state.sessionStartTime = Date.now();
           state.lastSpeechActivityAt = Date.now();
-          state.restartBackoffMs = 180;
+          state.restartBackoffMs = IS_IPAD ? 320 : 180;
           state.consecutiveStartFailures = 0;
           if (state.isRecording) {
             updateRecordingVisualState(true);
           }
         };
 
+        recognition.onsoundstart = () => {
+          if (sessionId !== state.recognitionSessionId) return;
+          state.lastSpeechActivityAt = Date.now();
+        };
+
+        recognition.onspeechstart = () => {
+          if (sessionId !== state.recognitionSessionId) return;
+          state.lastSpeechActivityAt = Date.now();
+        };
+
         recognition.onresult = (event) => {
           if (sessionId !== state.recognitionSessionId) return;
           state.lastSpeechActivityAt = Date.now();
-          state.restartBackoffMs = 180;
+          state.restartBackoffMs = IS_IPAD ? 320 : 180;
           state.consecutiveStartFailures = 0;
 
           let newlyFinalized = "";
           let currentInterim = "";
-          const latestInterimIndices = [];
+          const latestInterimSnapshots = [];
 
           for (let i = 0; i < event.results.length; i++) {
             if (committedSegmentIndices.has(i)) continue;
+            const fullSegText = (event.results[i][0].transcript || "").trim();
+            let deltaText = fullSegText;
+
+            if (flushedInterimMap.has(i)) {
+              const alreadyFlushed = flushedInterimMap.get(i);
+              if (fullSegText === alreadyFlushed || alreadyFlushed.endsWith(fullSegText)) {
+                deltaText = "";
+              } else if (fullSegText.startsWith(alreadyFlushed)) {
+                deltaText = fullSegText.slice(alreadyFlushed.length).trim();
+              }
+            }
+
             if (event.results[i].isFinal) {
               committedSegmentIndices.add(i);
-              newlyFinalized = joinSpeechParts(newlyFinalized, event.results[i][0].transcript);
+              flushedInterimMap.delete(i);
+              if (deltaText) {
+                newlyFinalized = joinSpeechParts(newlyFinalized, deltaText);
+              }
             } else {
-              latestInterimIndices.push(i);
-              currentInterim = joinSpeechParts(currentInterim, event.results[i][0].transcript);
+              if (fullSegText) {
+                latestInterimSnapshots.push({ index: i, text: fullSegText });
+              }
+              if (deltaText) {
+                currentInterim = joinSpeechParts(currentInterim, deltaText);
+              }
             }
           }
 
@@ -3052,7 +3101,7 @@
             state.pendingFinalBuffer = joinSpeechParts(state.pendingFinalBuffer, newlyFinalized);
           }
           state.interimBuffer = currentInterim;
-          state.activeInterimIndices = latestInterimIndices;
+          state.activeInterimSnapshots = latestInterimSnapshots;
 
           if ((state.pendingFinalBuffer + state.interimBuffer).trim()) {
             showListeningBubble();
@@ -3102,7 +3151,7 @@
             state.pendingFinalBuffer = joinSpeechParts(state.pendingFinalBuffer, state.interimBuffer);
             state.interimBuffer = "";
           }
-          state.activeInterimIndices = [];
+          state.activeInterimSnapshots = [];
 
           const hadStarted = state.sessionStarted;
           const runDurationMs = Date.now() - state.sessionStartTime;
@@ -3115,8 +3164,8 @@
               scheduleSentenceFlush();
             }
 
-            // Compute smart reconnect delay: immediate (~180ms) on normal timeouts, gentle backoff on errors
-            let nextDelay = 180;
+            // Compute smart reconnect delay: immediate on normal timeouts, gentle backoff on errors
+            let nextDelay = IS_IPAD ? 320 : 180;
             let needFresh = !IS_FILE_PROTOCOL;
 
             if (!hadStarted || runDurationMs < 600 || (state.lastRecognitionError && state.lastRecognitionError !== "no-speech")) {
@@ -3132,7 +3181,7 @@
               }
             } else {
               state.consecutiveStartFailures = 0;
-              state.restartBackoffMs = 180;
+              state.restartBackoffMs = IS_IPAD ? 320 : 180;
             }
 
             scheduleSafeRestart(nextDelay, needFresh);
