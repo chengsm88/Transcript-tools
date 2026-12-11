@@ -1159,6 +1159,7 @@
         restartBackoffMs: 180,
         consecutiveStartFailures: 0,
         startWatchdogTimer: null,     // Detects hung/zombie recognition.start() calls
+        refreshWatchdogTimer: null,   // Forces recovery if stop() hangs during silent keep-alive refresh
         keepAliveInterval: null,      // Periodically ensures recognition stays alive while recording
         wakeLockSentinel: null,       // Prevents screen sleep during long meetings
         bufferVersion: 0,             // Decoupled from recognitionSessionId so restarts NEVER drop buffered sentences
@@ -1713,66 +1714,53 @@
         if (state.isProcessingQueue) return;
         state.isProcessingQueue = true;
 
-        while (state.translationQueue.length > 0) {
-          const job = state.translationQueue.shift();
-          const targetCodes = getActiveTargetCodes(job.spokenCode, job.targetMode);
+        try {
+          while (state.translationQueue.length > 0) {
+            const job = state.translationQueue.shift();
+            const targetCodes = getActiveTargetCodes(job.spokenCode, job.targetMode);
 
-          els.translatingIndicator.classList.remove("hidden");
-          els.liveStatusDot.className = "w-2 h-2 rounded-full bg-teams-primary animate-ping";
-          els.liveStatusLabel.textContent = "翻譯中...";
-          scrollFeedToBottom();
-
-          try {
-            const translations = await translateSentenceToTargets(job.text, job.spokenCode, targetCodes, false);
-            const newEntry = {
-              id: Date.now() + Math.random(),
-              timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-              spokenLang: job.spokenCode,
-              targetLang: job.targetMode,
-              original: job.text,
-              translations
-            };
-            state.entries.push(newEntry);
-            renderTranscriptFeed();
+            els.translatingIndicator.classList.remove("hidden");
+            els.liveStatusDot.className = "w-2 h-2 rounded-full bg-teams-primary animate-ping";
+            els.liveStatusLabel.textContent = "翻譯中...";
             scrollFeedToBottom();
 
-            if (state.autoSpeak && targetCodes.length > 0) {
-              const firstCode = targetCodes[0];
-              speakText(newEntry.translations[firstCode], TARGET_LANGUAGES[firstCode]?.ttsLang || "en-US");
+            let translations = null;
+            for (let attempt = 0; attempt < 2; attempt++) {
+              try {
+                translations = await translateSentenceToTargets(job.text, job.spokenCode, targetCodes, false);
+                break;
+              } catch (_) {
+                if (attempt === 0) {
+                  await new Promise((resolve) => setTimeout(resolve, 750));
+                }
+              }
             }
-          } catch (_) {
-            showToast("翻譯暫時未有回應，請檢查網絡連線後再試");
+
+            if (translations) {
+              const newEntry = {
+                id: Date.now() + Math.random(),
+                timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                spokenLang: job.spokenCode,
+                targetLang: job.targetMode,
+                original: job.text,
+                translations
+              };
+              state.entries.push(newEntry);
+              renderTranscriptFeed();
+              scrollFeedToBottom();
+
+              if (state.autoSpeak && targetCodes.length > 0) {
+                const firstCode = targetCodes[0];
+                speakText(newEntry.translations[firstCode], TARGET_LANGUAGES[firstCode]?.ttsLang || "en-US");
+              }
+            } else {
+              showToast("翻譯暫時未有回應，已繼續聆聽後續句子");
+            }
           }
-        }
-
-        state.isProcessingQueue = false;
-        els.translatingIndicator.classList.add("hidden");
-        updateRecordingVisualState(state.isRecording);
-      }
-
-      function flushBufferedSentence(forceImmediate = false) {
-        clearTimeout(state.silenceCommitTimer);
-        state.silenceCommitTimer = null;
-        state.bufferVersion += 1;
-
-        const combined = joinSpeechParts(state.pendingFinalBuffer, state.interimBuffer).trim();
-
-        // Record flushed interim text per index instead of blacklisting the index, so continued speech in the same slot is never skipped
-        if (state.activeFlushedMap && Array.isArray(state.activeInterimSnapshots)) {
-          state.activeInterimSnapshots.forEach(({ index, text }) => {
-            if (text) state.activeFlushedMap.set(index, text);
-          });
-          state.activeInterimSnapshots = [];
-        }
-
-        state.pendingFinalBuffer = "";
-        state.interimBuffer = "";
-        els.interimSpeechBubble.classList.add("hidden");
-
-        if (combined) {
-          enqueueTranslationJob(combined, state.spokenLang, state.targetLang);
-        } else if (forceImmediate) {
-          showToast("目前未有待翻譯的語音內容");
+        } finally {
+          state.isProcessingQueue = false;
+          els.translatingIndicator.classList.add("hidden");
+          updateRecordingVisualState(state.isRecording);
         }
       }
 
@@ -2893,18 +2881,34 @@
             stopKeepAliveMonitor();
             return;
           }
-          // 1. If neither actively listening nor waiting for a scheduled restart, revive immediately
+          // 1. Ensure any buffered speech never gets stranded untranslated when auto-pause is active
+          const hasBuffered = Boolean((state.pendingFinalBuffer + state.interimBuffer).trim());
+          if (hasBuffered && state.pauseModeMs > 0 && !state.silenceCommitTimer) {
+            scheduleSentenceFlush();
+          }
+          // 2. If neither actively listening nor waiting for a scheduled restart, revive immediately
           if (!state.sessionStarted && !state.restartTimer && !state.startWatchdogTimer) {
             scheduleSafeRestart(IS_IPAD ? 320 : 200, true);
             return;
           }
-          // 2. Prevent Chrome/Edge silent zombie freeze after ~45s of total silence (on HTTPS/localhost)
-          const hasBuffered = Boolean((state.pendingFinalBuffer + state.interimBuffer).trim());
-          if (!IS_FILE_PROTOCOL && state.sessionStarted && !hasBuffered && state.lastSpeechActivityAt && (Date.now() - state.lastSpeechActivityAt > 45000)) {
+          // 3. Prevent Chrome/Edge silent zombie freeze after ~40s of total silence (on HTTPS/localhost)
+          if (!IS_FILE_PROTOCOL && state.sessionStarted && !hasBuffered && state.lastSpeechActivityAt && (Date.now() - state.lastSpeechActivityAt > 40000)) {
+            const refreshSessionId = state.recognitionSessionId;
             state.lastSpeechActivityAt = Date.now();
+            clearTimeout(state.refreshWatchdogTimer);
+            // Guarantee recovery even if a frozen recognition instance ignores .stop() and never fires onend
+            state.refreshWatchdogTimer = setTimeout(() => {
+              state.refreshWatchdogTimer = null;
+              if (state.isRecording && state.recognitionSessionId === refreshSessionId) {
+                teardownRecognition(true);
+                scheduleSafeRestart(IS_IPAD ? 320 : 200, true);
+              }
+            }, 2000);
             try {
               if (state.recognition) state.recognition.stop();
             } catch (_) {
+              clearTimeout(state.refreshWatchdogTimer);
+              state.refreshWatchdogTimer = null;
               teardownRecognition(true);
               scheduleSafeRestart(IS_IPAD ? 320 : 200, true);
             }
@@ -2920,6 +2924,8 @@
         state.activeInterimSnapshots = [];
         clearTimeout(state.startWatchdogTimer);
         state.startWatchdogTimer = null;
+        clearTimeout(state.refreshWatchdogTimer);
+        state.refreshWatchdogTimer = null;
         clearTimeout(state.restartTimer);
         state.restartTimer = null;
 
@@ -3073,10 +3079,15 @@
 
             if (flushedInterimMap.has(i)) {
               const alreadyFlushed = flushedInterimMap.get(i);
-              if (fullSegText === alreadyFlushed || alreadyFlushed.endsWith(fullSegText)) {
+              const stripPunct = (s) => s.replace(/[\s,，.。!?！？、；;:：]+$/g, "");
+              const cleanFull = stripPunct(fullSegText);
+              const cleanFlushed = stripPunct(alreadyFlushed);
+              if (fullSegText === alreadyFlushed || cleanFull === cleanFlushed || alreadyFlushed.endsWith(fullSegText)) {
                 deltaText = "";
               } else if (fullSegText.startsWith(alreadyFlushed)) {
                 deltaText = fullSegText.slice(alreadyFlushed.length).trim();
+              } else if (cleanFlushed && fullSegText.startsWith(cleanFlushed)) {
+                deltaText = fullSegText.slice(cleanFlushed.length).replace(/^[\s,，.。!?！？、；;:：]+/, "").trim();
               }
             }
 
@@ -3145,8 +3156,8 @@
           if (sessionId !== state.recognitionSessionId) return;
           clearTimeout(state.startWatchdogTimer);
           state.startWatchdogTimer = null;
-
-          // Preserve any interim words into pendingFinalBuffer so browser auto-restart never loses or splits speech
+          clearTimeout(state.refreshWatchdogTimer);
+          state.refreshWatchdogTimer = null;
           if (state.interimBuffer.trim()) {
             state.pendingFinalBuffer = joinSpeechParts(state.pendingFinalBuffer, state.interimBuffer);
             state.interimBuffer = "";
